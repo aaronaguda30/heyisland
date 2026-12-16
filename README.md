@@ -1,0 +1,135 @@
+# HeyIsland
+
+**A private, always-listening voice assistant for the Linux desktop.** Say *"hey, open YouTube"* or *"hey, what's the gold rate?"* and the answer grows out of your taskbar clock like a Dynamic Island.
+
+![Answer in the island](assets/answer.png)
+
+- **Talks like you do.** Start any sentence with **"hey"**: *"hey, pause"*, *"hey, scroll down"*, *"hey, work mode"*. "Hey Jarvis" and "Hey Island" also work. Everything else you say is ignored.
+- **Private by design.** Listening, speech detection and speech-to-text run **on your computer**. Audio is never recorded or sent anywhere. Sentences that don't start with "hey" are dropped without being logged.
+- **No local LLM needed.** Questions go to [Groq](https://console.groq.com)'s free API, including live web search for scores, prices and news.
+- **Light.** About 1.5 GB RAM and a few percent CPU while idle. No GPU needed.
+
+## What you can say
+
+| Kind | Examples |
+|---|---|
+| Media | "hey, pause", "play", "next", "skip 30 seconds", "volume up", "set volume to 40", "full screen" |
+| Browser | "hey, open YouTube", "open github.com", "scroll down", "new tab", "close this tab", "go back" |
+| YouTube | "hey, play lofi music", "play Arijit Singh songs on YouTube" |
+| Apps | "hey, open terminal", "open calculator", "switch to Firefox", "close Spotify" |
+| Questions | "hey, what's the gold rate", "what's India's score", "who won the last F1 race", "explain black holes" |
+| Selected text | Select text anywhere, then "hey, explain this", "summarize this", "fix the grammar", "make this shorter", "translate this to Spanish", "reply to this", then "paste it" |
+| Routines | "hey, work mode", "movie mode", "normal mode": your own tabs, apps, volume and Do Not Disturb |
+| Dev | "hey, run the tests", "build", "git status", "what changed", "project my-api" (Maven, Gradle, npm detected) |
+| Reminders | "hey, remind me in 25 minutes to stretch", "remind me at 5:30 pm to call mom", "set a timer for 10 minutes" |
+| Notes | "hey, note: ask about the deadline", "read my notes", "open my notes" |
+| Phone | "hey, send this to my phone", "send the link to my phone", "send buy milk to my phone" (Telegram) |
+
+**Sounds:** a tick means it heard you, two rising ticks mean done, and a low tone means it couldn't.
+**Island:** ![Listening](assets/listening.png) shows when it's listening, thinking, done, or answering. Click it to close.
+
+## Install
+
+Tested on Linux Mint 22 / Xfce (X11). The island and tray icon need GTK 3 and XApp.
+
+```sh
+sudo apt install xdotool wmctrl playerctl xclip pulseaudio-utils libnotify-bin libportaudio2 python3-gi gir1.2-xapp-1.0
+git clone https://github.com/kalyanram003/heyisland.git ~/heyisland
+cd ~/heyisland && ./install.sh
+```
+
+The installer creates a Python 3.12 environment (it uses [uv](https://docs.astral.sh/uv/) if you have it), downloads the speech models (about 650 MB), adds a tray icon at login and binds **Super+J** to turn HeyIsland on or off.
+
+Then add your keys to `~/.config/heyisland/secrets.env`:
+
+```sh
+GROQ_API_KEY=gsk_...        # free at https://console.groq.com/keys
+TELEGRAM_BOT_TOKEN=...      # optional, for "send to my phone" (from @BotFather)
+TELEGRAM_CHAT_ID=...        # optional, your Telegram user id
+```
+
+Start it with `/usr/bin/python3 ~/heyisland/toggle.py &` (or log out and in).
+
+## Turning it on and off
+
+- **Tray icon:** blue means listening, grey with a slash means off. Left click toggles; right click opens settings and the log.
+- **Super+J** toggles it from anywhere.
+- **"hey, shut down Jarvis"** turns it off by voice.
+
+Off really means off: the microphone is closed and the memory is freed. Your choice is remembered after a restart.
+
+## Settings
+
+Everything personal lives in `~/.config/heyisland/`, never in this folder:
+
+| File | What |
+|---|---|
+| `config.toml` | Your name, country and currency, browser, sites, apps, **routines**, **dev commands**, phone. See [config.example.toml](config.example.toml). |
+| `secrets.env` | Your keys (chmod 600) |
+| `notes.md`, `reminders.json` | Your notes and reminders |
+| `heyisland.log`, `last_run.log` | Local logs |
+
+After editing, say **"hey, reload settings"**.
+
+**Routine example:**
+
+```toml
+[routines.study]
+say = ["study mode", "focus mode"]
+open_urls = ["https://notion.so", "https://www.youtube.com/watch?v=jfKfPfyJRdk"]
+open_apps = ["code"]
+close_apps = ["Discord"]
+volume = 25
+do_not_disturb = true
+```
+
+## What leaves your computer
+
+| What | Where | When |
+|---|---|---|
+| The text of a question | Groq | Only questions that aren't laptop commands |
+| Selected text | Groq | Only when you ask "explain this", "fix the grammar", etc. |
+| Search query | YouTube | "play ... on YouTube" |
+| Currency pair, city | open.er-api.com, wttr.in | Exchange rate and weather questions |
+| Your message | Telegram | "send ... to my phone", reminders, long builds |
+
+Never sent: audio, anything you say without "hey", your files, your screen.
+
+## Free Groq limits
+
+Per model on the free plan (checked December 2026): 10 requests per minute, 100 requests per day, 8,000 tokens per minute and 200,000 tokens per day. They refill continuously (about 1 request every 14 minutes) and there is no monthly cap. Laptop commands, exchange rates and weather don't use Groq at all. Normal questions use `qwen/qwen3.8-27b`, and live questions use `openai/gpt-oss-120b` with Groq's built-in browser search, falling back to `gpt-oss-20b`.
+
+## How it works
+
+```
+mic ─▶ Silero VAD ─▶ sentence ─▶ Whisper base.en ─▶ starts with "hey"? ──no──▶ dropped
+          │                                             │ yes
+openWakeWord "hey jarvis" ─▶ island: Listening          ▼
+                                              Whisper small.en (accurate)
+                                                        │
+                    features (routines, selection, dev, reminders, notes, phone)
+                                     ▼ not matched
+                    commands (media, browser, apps, YouTube)  ─ instant, offline
+                                     ▼ not matched
+                    brain: rates / weather / Groq (+ web search) ─▶ island answer
+```
+
+| File | Job |
+|---|---|
+| `heyisland.py` | Microphone, wake word, speech-to-text, trigger rules |
+| `commands.py` | Instant offline commands |
+| `features.py` | Routines, selected text, dev commands, reminders, notes, phone |
+| `brain.py` | Answers: exchange rates, weather, Groq, web search |
+| `island.py` | The Dynamic Island pop-up (GTK 3, system Python) |
+| `toggle.py` | Tray icon and Super+J |
+| `settings.py` | Paths, settings and keys |
+
+## Troubleshooting
+
+- **It never reacts:** check the tray icon is blue, and keep your microphone input around 30–40%. Higher levels distort speech, which the wake word can't recognise. The log (tray → right click → Open log) shows a wake score for each try.
+- **Island in the wrong place:** change `[island] clock_offset_from_right` in your config.
+- **Wakes up on its own:** start it with `HEYISLAND_WAKE_THRESHOLD=0.7`.
+
+## License
+
+MIT. Speech models are downloaded at install time and keep their own licenses: [openWakeWord](https://github.com/dscripka/openWakeWord) (Apache 2.0 code, CC BY-NC-SA 4.0 pre-trained models), [Silero VAD](https://github.com/snakers4/silero-vad) (MIT), and [Whisper](https://github.com/openai/whisper) via [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT).

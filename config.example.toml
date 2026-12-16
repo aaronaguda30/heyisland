@@ -1,0 +1,113 @@
+# HeyIsland settings.
+# Your copy lives in ~/.config/heyisland/config.toml (made from this file on first run).
+# Edit it, save, then say "hey, reload settings" (or turn HeyIsland off and on).
+
+# ---------------------------------------------------------------------------
+# ABOUT YOU: used to make answers fit you. Leave empty if you prefer.
+# ---------------------------------------------------------------------------
+[assistant]
+user_name = ""                  # e.g. "Sam"
+country = ""                    # e.g. "India": prices, units and news are about this country
+currency = "USD"                # exchange rates are converted into this currency (INR, EUR, GBP ...)
+currency_symbol = "$"
+
+# ---------------------------------------------------------------------------
+# KEYS: GROQ_API_KEY (answers) and TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID (phone).
+# Put them in environment variables or in ~/.config/heyisland/secrets.env.
+# You can also point at an existing env file, e.g. Hermes Agent's.
+# ---------------------------------------------------------------------------
+[secrets]
+extra_env_files = []            # e.g. ["~/.hermes/.env"]
+
+[browser]
+command = "brave-browser"       # or "google-chrome", "firefox", "chromium"
+search_url = "https://duckduckgo.com/?q={q}"   # "hey, search for ..." uses this
+
+# "hey, open <name>" opens these. Any "something.com" works without being listed.
+[sites]
+youtube = "https://www.youtube.com"
+github = "https://github.com"
+gmail = "https://mail.google.com"
+google = "https://www.google.com"
+calendar = "https://calendar.google.com"
+drive = "https://drive.google.com"
+maps = "https://maps.google.com"
+chatgpt = "https://chatgpt.com"
+claude = "https://claude.ai"
+whatsapp = "https://web.whatsapp.com"
+linkedin = "https://www.linkedin.com"
+netflix = "https://www.netflix.com"
+amazon = "https://www.amazon.com"
+
+# "hey, open <name>" starts these programs (any installed app also works by its menu name).
+[apps]
+browser = "brave-browser"
+terminal = "xfce4-terminal"
+files = "thunar"
+"vs code" = "code"
+settings = "xfce4-settings-manager"
+
+# Where the island sits: distance of the clock's centre from the right screen edge.
+[island]
+clock_offset_from_right = 78
+
+# ---------------------------------------------------------------------------
+# ROUTINES: say "hey, <phrase>" to run one. Copy a block to add your own.
+#   say           phrases that start it
+#   open_urls     tabs to open (one new browser window)
+#   open_apps     programs to start
+#   close_apps    windows to close, by part of their title
+#   volume        speaker volume in percent
+#   do_not_disturb  true hides notification pop-ups, false shows them again
+#   pause_media   true pauses YouTube/music/movies
+#   project       sets the project used by dev commands
+# ---------------------------------------------------------------------------
+[routines.work]
+say = ["work mode", "start work", "start my day"]
+open_urls = ["https://mail.google.com", "https://calendar.google.com", "https://github.com/notifications"]
+open_apps = ["code", "xfce4-terminal"]
+close_apps = []
+volume = 30
+do_not_disturb = true
+pause_media = true
+
+[routines.movie]
+say = ["movie mode", "relax mode"]
+close_apps = ["Visual Studio Code"]
+volume = 80
+do_not_disturb = true
+
+[routines.normal]
+say = ["normal mode", "stop work", "break time"]
+volume = 50
+do_not_disturb = false
+pause_media = true
+
+# ---------------------------------------------------------------------------
+# DEV COMMANDS: "hey, run the tests", "hey, build", "hey, git status" ...
+# They run in the current project; change it with "hey, project <folder name>".
+# {tests} and {build} pick Maven, Gradle or npm from the project automatically.
+# Only commands listed here can ever run.
+# ---------------------------------------------------------------------------
+[dev]
+project = ""
+project_roots = ["~/projects", "~/code", "~/src"]
+timeout_minutes = 20
+phone_if_longer_than_seconds = 60
+
+[dev.commands]
+"run the tests" = "{tests}"
+"run tests" = "{tests}"
+"build" = "{build}"
+"build the project" = "{build}"
+"git status" = "git status --short --branch"
+"git pull" = "git pull --ff-only"
+"what changed" = "git diff --stat"
+
+# ---------------------------------------------------------------------------
+# PHONE: "hey, send this to my phone", reminders and long builds go to Telegram.
+# Needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID (see KEYS above).
+# ---------------------------------------------------------------------------
+[phone]
+enabled = true
+reminders_to_phone = true

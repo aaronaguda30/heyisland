@@ -1,0 +1,483 @@
+"""HeyIsland add-ons: routines, selected-text actions, dev commands, reminders, notes, phone.
+
+handle(text) returns:
+  None             not one of these features (HeyIsland tries the other commands next)
+  "some text"      done; shown in the island with the green dot
+  ASYNC            the feature runs in the background and updates the island itself
+Raises commands.Failed when it is one of these features but cannot be done.
+"""
+import json
+import os
+import re
+import subprocess
+import threading
+import time
+import tomllib
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import httpx
+
+import commands
+import settings
+from brain import groq
+from commands import Failed, key, run
+
+CONFIG = settings.CONFIG
+NOTES = settings.NOTES
+STATE_DIR = settings.CONF_DIR
+REMINDERS = settings.REMINDERS
+LAST_RUN = settings.LAST_RUN
+ASYNC = object()
+
+WORDNUM = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
+           "seven": 7, "eight": 8, "nine": 9, "ten": 10, "fifteen": 15, "twenty": 20,
+           "twenty five": 25, "thirty": 30, "forty": 40, "forty five": 45, "sixty": 60, "half an": 0.5}
+
+
+def expand(p):
+    return Path(os.path.expanduser(p))
+
+
+class Features:
+    def __init__(self, island, sound):
+        self.island = island          # island(state, **kw)
+        self.sound = sound            # sound(kind) with kind in tick/done/fail/alarm
+        self.key = None
+        self.lock = threading.Lock()
+        self.reload()
+        threading.Thread(target=self._reminder_loop, daemon=True).start()
+
+    # ------------------------------------------------------------------ setup
+    def reload(self):
+        try:
+            self.cfg = settings.load_config()
+        except (OSError, tomllib.TOMLDecodeError) as e:
+            self.cfg = getattr(self, "cfg", {})
+            return f"Settings error: {e}"
+        commands.configure(self.cfg)
+        self.project = self.cfg.get("dev", {}).get("project", "")
+        self.tg_token, self.tg_chat = self._telegram()
+        return "Settings reloaded."
+
+    def _telegram(self):
+        token = settings.secret("TELEGRAM_BOT_TOKEN", self.cfg)
+        chat = (settings.secret("TELEGRAM_CHAT_ID", self.cfg)
+                or settings.secret("TELEGRAM_HOME_CHANNEL", self.cfg)        # Hermes Agent's name for it
+                or (settings.secret("TELEGRAM_ALLOWED_USERS", self.cfg) or "").split(",")[0])
+        return token, (chat or "").strip()
+
+    # ------------------------------------------------------------------ entry
+    def handle(self, text, brain_key):
+        self.key = brain_key
+        t = re.sub(r"[^\w\s:'.,-]", "", text.lower()).strip(" .,")
+        t = re.sub(r"^(please |can you |could you )", "", t)
+        for fn in (self.settings, self.routines, self.phone, self.selection, self.dev,
+                   self.reminders, self.notes):
+            out = fn(t, text)
+            if out is not None:
+                return out
+        return None
+
+    def settings(self, t, raw):
+        if re.fullmatch(r"reload (the )?(settings|config)", t):
+            msg = self.reload()
+            if msg.startswith("Settings error"):
+                raise Failed(msg)
+            return msg
+        if re.fullmatch(r"(open|edit) (the )?(island |heyisland |jarvis )?(settings|config)", t):
+            run("xdg-open", str(CONFIG), wait=False)
+            return "Opening HeyIsland settings."
+        return None
+
+    # ------------------------------------------------------------------ routines
+    def routines(self, t, raw):
+        for name, r in self.cfg.get("routines", {}).items():
+            phrases = [p.lower() for p in r.get("say", [])] + [f"{name} mode"]
+            if any(re.fullmatch(rf"(start |turn on |switch to |go to )?{re.escape(p)}( on)?", t) for p in phrases):
+                return self._run_routine(name, r)
+        return None
+
+    def _run_routine(self, name, r):
+        done = []
+        if r.get("pause_media"):
+            run("playerctl", "-a", "pause")
+        for title in r.get("close_apps", []):
+            for _ in range(5):
+                if not run("wmctrl", "-c", title) and not self._window_exists(title):
+                    break
+            done.append(f"closed {title}")
+        urls = r.get("open_urls", [])
+        if urls:
+            run(*commands.BROWSER, "--new-window", *urls, wait=False)
+            done.append(f"{len(urls)} tabs")
+        for app in r.get("open_apps", []):
+            run(*app.split(), wait=False)
+        if r.get("open_apps"):
+            done.append(", ".join(r["open_apps"]))
+        if "volume" in r:
+            run("pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{int(r['volume'])}%")
+            done.append(f"volume {r['volume']}%")
+        if "do_not_disturb" in r:
+            on = bool(r["do_not_disturb"])
+            run("xfconf-query", "-c", "xfce4-notifyd", "-p", "/do-not-disturb", "-n", "-t", "bool",
+                "-s", "true" if on else "false")
+            done.append("do not disturb " + ("on" if on else "off"))
+        if r.get("project"):
+            self.project = r["project"]
+        return f"{name.capitalize()} mode: " + (", ".join(done) or "done")
+
+    @staticmethod
+    def _window_exists(title):
+        return title.lower() in run("wmctrl", "-l").lower()
+
+    # ------------------------------------------------------------------ selected text
+    SEL_ACTIONS = [
+        (r"(explain|what does|what is) (this|that|the selection|the selected text|this error|this code)( mean| do)?",
+         "explain", "Explain this clearly and briefly for a software developer. If it is an error, give the "
+                    "most likely cause and the fix in 2-4 sentences."),
+        (r"summari[sz]e (this|that|the selection|it)", "summary", "Summarise this in 2-3 short sentences."),
+        (r"(fix|correct|check) (the )?(grammar|spelling)( of| in)?( this| that| it)?",
+         "grammar", "Fix the grammar and spelling. Keep the wording, tone and meaning. Return only the corrected text."),
+        (r"(make|keep) (this|it|that) (shorter|short|concise)|shorten (this|it|that)",
+         "shorter", "Make this shorter and clearer, same meaning and tone. Return only the new text."),
+        (r"(make|rewrite) (this|it|that) (more )?(professional|formal)|rewrite (this|it|that) professionally",
+         "professional", "Rewrite this to sound professional and polite. Return only the new text."),
+        (r"(make|rewrite) (this|it|that) (more )?(casual|friendly|simple|simpler)",
+         "casual", "Rewrite this in simple, friendly language. Return only the new text."),
+        (r"rewrite (this|it|that)", "rewrite", "Rewrite this to read better. Return only the new text."),
+        (r"translate (this|it|that) (in)?to (?P<lang>[a-z]+)", "translate", "Translate this into {lang}. Return only the translation."),
+        (r"(write a )?reply to (this|that|it)", "reply", "Write a short, polite reply to this message. Return only the reply."),
+    ]
+
+    def selection(self, t, raw):
+        if re.fullmatch(r"paste (it|that|the result)", t):
+            key("ctrl+v")
+            return "Pasted."
+        for pat, kind, instr in self.SEL_ACTIONS:
+            m = re.fullmatch(pat, t)
+            if not m:
+                continue
+            text = self._selected_text()
+            if not text:
+                raise Failed("Select some text first, then ask again.")
+            if not self.key:
+                raise Failed("This needs the Groq key.")
+            instr = instr.format(lang=(m.groupdict().get("lang") or "").capitalize())
+            threading.Thread(target=self._selection_job, args=(kind, instr, text), daemon=True).start()
+            return ASYNC
+        return None
+
+    @staticmethod
+    def _selected_text():
+        sel = run("xclip", "-o", "-selection", "primary").strip()
+        if not sel:
+            sel = run("xclip", "-o", "-selection", "clipboard").strip()
+        return sel[:6000]
+
+    def _selection_job(self, kind, instr, text):
+        self.island("thinking", text="Reading your selection")
+        msgs = [{"role": "system", "content": "You help with selected text on a laptop. " + instr +
+                 " Plain text only, no markdown."},
+                {"role": "user", "content": text}]
+        out = groq(msgs, self.key, max_tokens=900)
+        if not out:
+            self.sound("fail")
+            self.island("fail", text="Couldn't reach Groq")
+            return
+        copy = kind not in ("explain", "summary")
+        if copy:
+            p = subprocess.Popen(["xclip", "-selection", "clipboard"], stdin=subprocess.PIPE)
+            p.communicate(out.encode())
+        self.sound("done")
+        title = {"explain": "Explanation", "summary": "Summary"}.get(kind, kind.capitalize())
+        self.island("answer", title=title + ("  ·  copied, say \"hey, paste it\"" if copy else ""), text=out)
+
+    # ------------------------------------------------------------------ dev commands
+    def dev(self, t, raw):
+        m = re.fullmatch(r"(switch |change |set )?(the )?project( to)? (?P<name>.+)", t)
+        if m:
+            path = self._find_project(m.group("name"))
+            if not path:
+                raise Failed(f"No project folder called \"{m.group('name')}\".")
+            self.project = path.name
+            return f"Project: {path.name}"
+        if re.fullmatch(r"(which|what) project( is (it|this))?|current project", t):
+            return f"Project: {self.project or 'none set'}"
+        if re.fullmatch(r"(show|open) (the )?(last )?(output|log|result)s?", t):
+            run("xdg-open", str(LAST_RUN), wait=False)
+            return "Opening the last output."
+        cmds = self.cfg.get("dev", {}).get("commands", {})
+        for phrase, cmd in cmds.items():
+            if t == phrase.lower() or t == f"{phrase.lower()} in {self.project.lower()}":
+                path = self._find_project(self.project)
+                if not path:
+                    raise Failed("No project set. Say \"hey, project <name>\".")
+                shell = self._fill(cmd, path)
+                if not shell:
+                    raise Failed(f"Don't know how to {phrase} in {path.name}.")
+                threading.Thread(target=self._dev_job, args=(phrase, shell, path), daemon=True).start()
+                return ASYNC
+        return None
+
+    def _find_project(self, name):
+        name = name.strip().lower().replace(" ", "")
+        roots = self.cfg.get("dev", {}).get("project_roots", ["~/projects", "~/code"])
+        best = None
+        for root in roots:
+            root = expand(root)
+            if not root.is_dir():
+                continue
+            for d in root.iterdir():
+                if not d.is_dir():
+                    continue
+                n = d.name.lower().replace("-", "").replace("_", "")
+                if n == name.replace("-", "").replace("_", ""):
+                    return d
+                if best is None and name and name in n:
+                    best = d
+        return best
+
+    @staticmethod
+    def _fill(cmd, path):
+        if (path / "mvnw").exists():
+            tests, build = "./mvnw -q -B test", "./mvnw -q -B -DskipTests package"
+        elif (path / "pom.xml").exists():
+            tests, build = "mvn -q -B test", "mvn -q -B -DskipTests package"
+        elif (path / "gradlew").exists():
+            tests, build = "./gradlew test --console=plain", "./gradlew build -x test --console=plain"
+        elif (path / "package.json").exists():
+            tests, build = "npm test --silent", "npm run build --silent"
+        else:
+            tests = build = ""
+        if ("{tests}" in cmd and not tests) or ("{build}" in cmd and not build):
+            return ""
+        return cmd.replace("{tests}", tests).replace("{build}", build)
+
+    def _dev_job(self, phrase, shell, path):
+        label = f"{phrase.capitalize()} · {path.name}"
+        self.island("thinking", text=label)
+        dev = self.cfg.get("dev", {})
+        start = time.time()
+        try:
+            p = subprocess.run(["bash", "-lc", shell], cwd=path, capture_output=True, text=True,
+                               timeout=int(dev.get("timeout_minutes", 20)) * 60)
+            out, code = (p.stdout + p.stderr), p.returncode
+        except subprocess.TimeoutExpired as e:
+            out, code = ((e.stdout or b"").decode(errors="ignore") if isinstance(e.stdout, bytes) else (e.stdout or "")), -1
+            out += "\n[timed out]"
+        secs = time.time() - start
+        LAST_RUN.write_text(f"$ cd {path}\n$ {shell}\n(exit {code}, {secs:.0f}s)\n\n{out}")
+        summary = self._summarise(out, code)
+        ok = code == 0
+        text = f"{summary}  ({secs:.0f}s)"
+        self.sound("done" if ok else "fail")
+        if phrase.startswith("git") or phrase == "what changed":
+            body = out.strip()[-1500:] or "Nothing to show."
+            self.island("answer", title=label, text=body)
+        else:
+            self.island("done" if ok else "fail", text=f"{phrase.capitalize()}: {text}")
+        if secs > dev.get("phone_if_longer_than_seconds", 60):
+            self.send_phone(f"{'✅' if ok else '❌'} {label}\n{text}")
+
+    @staticmethod
+    def _summarise(out, code):
+        m = re.findall(r"Tests run: (\d+), Failures: (\d+), Errors: (\d+), Skipped: (\d+)", out)
+        if m:
+            run_, fail, err, skip = map(int, m[-1])
+            bad = fail + err
+            return f"{run_ - bad - skip} passed, {bad} failed" + (f", {skip} skipped" if skip else "")
+        m = re.search(r"(\d+) tests? completed(?:, (\d+) failed)?", out)
+        if m:
+            return f"{m.group(1)} tests, {m.group(2) or 0} failed"
+        m = re.search(r"Tests?:\s+(.*)", out)               # jest / vitest
+        if m:
+            return m.group(1).strip()[:80]
+        if "BUILD SUCCESSFUL" in out:
+            return "build successful"
+        if "BUILD FAILED" in out or "BUILD FAILURE" in out:
+            return "build failed"
+        if code == 0:
+            return "done"
+        lines = [l for l in out.strip().splitlines() if l.strip()]
+        return ("failed: " + lines[-1][:80]) if lines else f"failed (exit {code})"
+
+    # ------------------------------------------------------------------ reminders
+    def reminders(self, t, raw):
+        if re.fullmatch(r"(cancel|clear|delete|stop) (all )?(the |my )?(timers?|reminders?|alarms?)", t):
+            n = len(self._load())
+            self._save([])
+            return f"Cancelled {n} reminder{'s' if n != 1 else ''}."
+        if re.fullmatch(r"(what are |show |list )?(my )?(timers|reminders)|any reminders", t):
+            items = sorted(self._load(), key=lambda r: r["at"])
+            if not items:
+                return "No reminders."
+            lines = [f"{datetime.fromtimestamp(r['at']).strftime('%-I:%M %p')}  {r['what']}" for r in items[:6]]
+            self.island("answer", title="Reminders", text="\n".join(lines))
+            return ASYNC
+        m = re.fullmatch(r"(?:set )?(?:a )?timer (?:for )?(?P<n>.+?) (?P<unit>seconds?|minutes?|mins?|hours?)(?: for (?P<what>.+))?", t) or \
+            re.fullmatch(r"remind me (?:to (?P<what>.+?) )?in (?P<n>.+?) (?P<unit>seconds?|minutes?|mins?|hours?)(?: to (?P<what2>.+))?", t)
+        if m:
+            n = self._number(m.group("n"))
+            if n is None:
+                raise Failed("Didn't catch how long.")
+            unit = m.group("unit")
+            secs = n * (3600 if unit.startswith("hour") else 60 if unit.startswith("min") else 1)
+            what = (m.groupdict().get("what") or m.groupdict().get("what2") or "Timer").strip(" .")
+            at = time.time() + secs
+            self._add(at, what)
+            return f"Reminder at {datetime.fromtimestamp(at).strftime('%-I:%M %p')}: {what}"
+        m = re.fullmatch(r"remind me (?:to (?P<what>.+?) )?at (?P<time>\d{1,2}(?:[: ]\d{2})? ?(?:am|pm|a\.m\.|p\.m\.)?)(?: to (?P<what2>.+))?", t)
+        if m:
+            at = self._clock(m.group("time"))
+            if at is None:
+                raise Failed("Didn't catch the time.")
+            what = (m.group("what") or m.group("what2") or "Reminder").strip(" .")
+            self._add(at, what)
+            return f"Reminder at {datetime.fromtimestamp(at).strftime('%-I:%M %p')}: {what}"
+        return None
+
+    @staticmethod
+    def _number(s):
+        s = s.strip()
+        if re.fullmatch(r"\d+(\.\d+)?", s):
+            return float(s)
+        if s in WORDNUM:
+            return WORDNUM[s]
+        m = re.fullmatch(r"(\d+|[a-z ]+?) and a half", s)
+        if m:
+            base = Features._number(m.group(1))
+            return base + 0.5 if base is not None else None
+        return None
+
+    @staticmethod
+    def _clock(s):
+        s = s.replace(".", "").replace(" ", ":", 1) if re.match(r"\d{1,2} \d{2}", s) else s.replace(".", "")
+        m = re.fullmatch(r"(\d{1,2})(?::(\d{2}))? ?(am|pm)?", s.strip())
+        if not m:
+            return None
+        h, mi, ap = int(m.group(1)), int(m.group(2) or 0), m.group(3)
+        if ap == "pm" and h < 12:
+            h += 12
+        if ap == "am" and h == 12:
+            h = 0
+        now = datetime.now()
+        at = now.replace(hour=h % 24, minute=mi, second=0, microsecond=0)
+        if not ap and at <= now and h < 12:
+            at += timedelta(hours=12)                         # "at 5" in the afternoon means 5 pm
+        if at <= now:
+            at += timedelta(days=1)
+        return at.timestamp()
+
+    def _load(self):
+        try:
+            return json.loads(REMINDERS.read_text())
+        except (OSError, ValueError):
+            return []
+
+    def _save(self, items):
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        REMINDERS.write_text(json.dumps(items))
+
+    def _add(self, at, what):
+        with self.lock:
+            items = self._load()
+            items.append({"at": at, "what": what})
+            self._save(items)
+
+    def _reminder_loop(self):
+        first = True
+        while True:
+            now = time.time()
+            with self.lock:
+                items = self._load()
+                due = [r for r in items if r["at"] <= now]
+                if due:
+                    self._save([r for r in items if r["at"] > now])
+            for r in due:
+                missed = now - r["at"] > 90
+                when = datetime.fromtimestamp(r["at"]).strftime("%-I:%M %p")
+                title = f"Reminder · {when}" + (" (missed while HeyIsland was off)" if missed and first else "")
+                self.sound("alarm")
+                self.island("answer", title=title, text=r["what"].capitalize())
+                run("notify-send", "-u", "critical", "-a", "HeyIsland", "⏰ Reminder", r["what"], wait=False)
+                if self.cfg.get("phone", {}).get("reminders_to_phone", True):
+                    self.send_phone(f"⏰ Reminder ({when}): {r['what']}")
+            first = False
+            time.sleep(5)
+
+    # ------------------------------------------------------------------ notes
+    def notes(self, t, raw):
+        m = re.fullmatch(r"(?:take a |make a |add a )?note(?: that)?[:,]? (?P<n>.+)|remember (?:that )?(?P<n2>.+)", t)
+        if m:
+            note = (m.group("n") or m.group("n2")).strip()
+            raw_note = re.split(r"(?i)\bnote(?: that)?[:,]?\s|\bremember (?:that )?", raw, maxsplit=1)
+            note = raw_note[-1].strip(" .") if len(raw_note) > 1 else note
+            with NOTES.open("a") as fh:
+                fh.write(f"- {datetime.now().strftime('%d %b %H:%M')}  {note}\n")
+            return "Noted."
+        if re.fullmatch(r"(read|show|what are|list) (me )?(my )?notes", t):
+            lines = NOTES.read_text().strip().splitlines()[-8:] if NOTES.exists() else []
+            self.island("answer", title="Notes", text="\n".join(lines) or "No notes yet.")
+            return ASYNC
+        if re.fullmatch(r"open (my )?notes", t):
+            NOTES.touch()
+            run("xdg-open", str(NOTES), wait=False)
+            return "Opening notes."
+        if re.fullmatch(r"send (my )?notes to (my )?phone", t):
+            text = NOTES.read_text().strip() if NOTES.exists() else ""
+            if not text:
+                raise Failed("No notes yet.")
+            self._phone_or_fail("📝 Notes\n" + text[-3500:])
+            return "Notes sent to your phone."
+        return None
+
+    # ------------------------------------------------------------------ phone
+    def phone(self, t, raw):
+        if re.fullmatch(r"send (my )?notes to (my )?phone", t):
+            return None                                  # handled by notes()
+        m = re.fullmatch(r"send (?P<what>.+?) to (my )?(phone|mobile|telegram|iphone)", t)
+        if not m:
+            return None
+        what = m.group("what")
+        if what in ("this", "that", "it", "the selection", "the selected text", "this text"):
+            content = self._selected_text()
+            if not content:
+                content = self._browser_url()
+            if not content:
+                raise Failed("Select text first, or keep the browser in front to send its link.")
+        elif re.fullmatch(r"(the |this )?(link|page|url|tab|website|video)", what):
+            content = self._browser_url()
+            if not content:
+                raise Failed("Couldn't read the link. Keep the browser in front.")
+        elif what in ("the clipboard", "clipboard", "what i copied"):
+            content = run("xclip", "-o", "-selection", "clipboard")
+            if not content:
+                raise Failed("The clipboard is empty.")
+        else:
+            orig = re.search(r"(?i)send (.+?) to (my )?(phone|mobile|telegram|iphone)", raw)
+            content = orig.group(1) if orig else what
+        self._phone_or_fail("📎 " + content[:3800])
+        return "Sent to your phone."
+
+    @staticmethod
+    def _browser_url():
+        active = run("xdotool", "getactivewindow", "getwindowname").lower()
+        if not any(b in active for b in ("brave", "chrome", "chromium", "firefox", "edge", "vivaldi", "opera")):
+            return ""
+        return commands.current_url()
+
+    def _phone_or_fail(self, text):
+        if not self.send_phone(text):
+            raise Failed("Couldn't reach Telegram. Check TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID.")
+
+    def send_phone(self, text):
+        if not (self.cfg.get("phone", {}).get("enabled", True) and self.tg_token and self.tg_chat):
+            return False
+        try:
+            r = httpx.post(f"https://api.telegram.org/bot{self.tg_token}/sendMessage",
+                           json={"chat_id": self.tg_chat, "text": text, "disable_web_page_preview": False},
+                           timeout=10)
+            return r.status_code == 200 and r.json().get("ok", False)
+        except (httpx.HTTPError, ValueError):
+            return False

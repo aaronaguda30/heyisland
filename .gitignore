@@ -1,0 +1,15 @@
+# Environment and downloaded models (install.sh recreates them)
+.venv/
+models/
+__pycache__/
+*.pyc
+
+# Never commit personal data or keys
+*.log
+.env
+*.env
+secrets*
+config.toml
+notes.md
+reminders.json
+enabled
