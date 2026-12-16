@@ -1,6 +1,6 @@
 #!/bin/sh
 # Start HeyIsland once. The log stays on this computer: ~/.config/heyisland/heyisland.log
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 pgrep -f "bin/python -u .*/heyisland[.]py" >/dev/null && { echo "HeyIsland is already running"; exit 0; }
 umask 077
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}/heyisland"

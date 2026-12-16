@@ -1,0 +1,22 @@
+[project]
+name = "heyisland"
+version = "0.1.0"
+description = "Private, always-listening voice assistant for the Linux desktop with a Dynamic Island pop-up"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 150
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E702", "B023"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["brain", "commands", "features", "settings", "triggers"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

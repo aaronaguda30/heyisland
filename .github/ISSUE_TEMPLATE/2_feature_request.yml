@@ -1,0 +1,41 @@
+name: Feature request
+description: Suggest a new command, integration or improvement
+labels: [enhancement, needs triage]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the everyday situation, not just the solution.
+      placeholder: When I'm cooking, I want to ...
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you say, and what should happen?
+      placeholder: |
+        "hey, ..." → the island shows ...
+    validations:
+      required: true
+  - type: dropdown
+    id: privacy
+    attributes:
+      label: Does it need to send anything off the computer?
+      options:
+        - No, it can run fully offline
+        - Yes, to a free service (describe below)
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Alternatives you considered, links, mock-ups.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I'd like to implement this myself.

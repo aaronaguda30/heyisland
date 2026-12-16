@@ -1,5 +1,10 @@
 # HeyIsland
 
+[![CI](https://github.com/kalyanram003/heyisland/actions/workflows/ci.yml/badge.svg)](https://github.com/kalyanram003/heyisland/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Good first issues](https://img.shields.io/github/issues/kalyanram003/heyisland/good%20first%20issue?label=good%20first%20issues&color=7057ff)](https://github.com/kalyanram003/heyisland/labels/good%20first%20issue)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+
 **A private, always-listening voice assistant for the Linux desktop.** Say *"hey, open YouTube"* or *"hey, what's the gold rate?"* and the answer grows out of your taskbar clock like a Dynamic Island.
 
 ![Answer in the island](assets/answer.png)
@@ -116,7 +121,8 @@ openWakeWord "hey jarvis" ─▶ island: Listening          ▼
 
 | File | Job |
 |---|---|
-| `heyisland.py` | Microphone, wake word, speech-to-text, trigger rules |
+| `heyisland.py` | Microphone, wake word, speech-to-text, main loop |
+| `triggers.py` | Which sentences count ("hey …") |
 | `commands.py` | Instant offline commands |
 | `features.py` | Routines, selected text, dev commands, reminders, notes, phone |
 | `brain.py` | Answers: exchange rates, weather, Groq, web search |
@@ -129,6 +135,10 @@ openWakeWord "hey jarvis" ─▶ island: Listening          ▼
 - **It never reacts:** check the tray icon is blue, and keep your microphone input around 30–40%. Higher levels distort speech, which the wake word can't recognise. The log (tray → right click → Open log) shows a wake score for each try.
 - **Island in the wrong place:** change `[island] clock_offset_from_right` in your config.
 - **Wakes up on its own:** start it with `HEYISLAND_WAKE_THRESHOLD=0.7`.
+
+## Contributing
+
+Contributions are welcome, especially support for more desktops (GNOME, KDE, Wayland). Start with an issue labelled [good first issue](https://github.com/kalyanram003/heyisland/labels/good%20first%20issue), and read [CONTRIBUTING.md](CONTRIBUTING.md) for the privacy, safety and style rules every change follows. Please be kind: see the [Code of Conduct](CODE_OF_CONDUCT.md). Report security problems privately: [SECURITY.md](SECURITY.md).
 
 ## License
 

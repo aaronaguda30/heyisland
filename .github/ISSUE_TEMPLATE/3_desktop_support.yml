@@ -1,0 +1,29 @@
+name: Desktop / distro support
+description: HeyIsland doesn't work (well) on your desktop environment or distribution
+labels: [platform, needs triage]
+body:
+  - type: input
+    id: desktop
+    attributes:
+      label: Desktop environment and session
+      placeholder: GNOME 47 on Wayland, KDE Plasma 6 on X11, ...
+    validations:
+      required: true
+  - type: checkboxes
+    id: broken
+    attributes:
+      label: What doesn't work?
+      options:
+        - label: The island is in the wrong place or doesn't show
+        - label: The tray icon doesn't show
+        - label: Keyboard or window commands (scroll, tabs, switch app)
+        - label: Media commands (pause, next)
+        - label: Install script
+        - label: Something else (describe below)
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: Screenshots help. Crop out anything private.
+    validations:
+      required: true

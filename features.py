@@ -299,7 +299,7 @@ class Features:
             return "build failed"
         if code == 0:
             return "done"
-        lines = [l for l in out.strip().splitlines() if l.strip()]
+        lines = [line for line in out.strip().splitlines() if line.strip()]
         return ("failed: " + lines[-1][:80]) if lines else f"failed (exit {code})"
 
     # ------------------------------------------------------------------ reminders

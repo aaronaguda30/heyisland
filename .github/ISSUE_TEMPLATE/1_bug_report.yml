@@ -1,0 +1,57 @@
+name: Bug report
+description: Something doesn't work as described
+labels: [bug, needs triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please [search existing issues](https://github.com/kalyanram003/heyisland/issues?q=is%3Aissue) first.
+        **Never paste API keys, tokens or personal data.** Check the log before pasting it.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you said or did, what you expected, and what happened instead.
+      placeholder: |
+        I said "hey, open YouTube". I expected Brave to open YouTube, but the island showed "No app or website called youtube".
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Turn HeyIsland on (Super+J)
+        2. Say "..."
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log lines
+      description: From `~/.config/heyisland/heyisland.log` (tray icon → right click → Open log). Remove anything private.
+      render: text
+  - type: input
+    id: distro
+    attributes:
+      label: Distribution and desktop
+      placeholder: Linux Mint 22.3, Xfce 4.18, X11
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: HeyIsland version
+      description: Output of `git -C ~/heyisland log -1 --format=%h`
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: I removed keys, tokens and personal data from everything above.
+          required: true

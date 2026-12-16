@@ -86,7 +86,10 @@ class Toggle:
 
 def beep(on):
     """Tiny confirmation sound: rising = on, falling = off."""
-    import math, struct, tempfile, wave
+    import math
+    import struct
+    import tempfile
+    import wave
     rate, out = 22050, b""
     for f in ((1000, 1500) if on else (1500, 900)):
         n = int(rate * 0.05)
