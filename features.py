@@ -1,4 +1,4 @@
-"""HeyIsland add-ons: routines, selected-text actions, dev commands, reminders, notes, files, phone.
+"""HeyIsland add-ons: routines, selected-text actions, dev commands, reminders, notes, files, clipboard, phone.
 
 handle(text) returns:
   None             not one of these features (HeyIsland tries the other commands next)
@@ -18,6 +18,7 @@ from pathlib import Path
 
 import httpx
 
+import clipboard
 import commands
 import files
 import settings
@@ -47,7 +48,9 @@ class Features:
         self.key = None
         self.lock = threading.Lock()
         self.files = files.Files(lambda *a, **k: run(*a, **k), Failed)
+        self.clipboard = clipboard.ClipboardHistory(lambda *a, **k: run(*a, **k))
         self.reload()
+        self.clipboard.start()
         threading.Thread(target=self._reminder_loop, daemon=True).start()
 
     # ------------------------------------------------------------------ setup
@@ -59,6 +62,7 @@ class Features:
             return f"Settings error: {e}"
         commands.configure(self.cfg)
         self.files.configure(self.cfg, list(commands.SITES) + list(commands.APPS))
+        self.clipboard.configure(self.cfg)
         self.project = self.cfg.get("dev", {}).get("project", "")
         self.tg_token, self.tg_chat = self._telegram()
         return "Settings reloaded."
@@ -76,7 +80,7 @@ class Features:
         t = re.sub(r"[^\w\s:'.,-]", "", text.lower()).strip(" .,")
         t = re.sub(r"^(please |can you |could you )", "", t)
         for fn in (self.settings, self.routines, self.phone, self.selection, self.dev,
-                   self.reminders, self.notes, self.find_files):
+                   self.reminders, self.notes, self.clip, self.find_files):
             out = fn(t, text)
             if out is not None:
                 return out
@@ -434,6 +438,15 @@ class Features:
             self._phone_or_fail("📝 Notes\n" + text[-3500:])
             return "Notes sent to your phone."
         return None
+
+    # ------------------------------------------------------------------ clipboard
+    def clip(self, t, raw):
+        out = self.clipboard.handle(t, key, Failed)
+        if isinstance(out, tuple):
+            _, title, text = out
+            self.island("answer", title=title, text=text)
+            return ASYNC
+        return out
 
     # ------------------------------------------------------------------ files
     def find_files(self, t, raw):

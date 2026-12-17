@@ -29,6 +29,7 @@
 | Reminders | "hey, remind me in 25 minutes to stretch", "remind me at 5:30 pm to call mom", "set a timer for 10 minutes" |
 | Notes | "hey, note: ask about the deadline", "read my notes", "open my notes" |
 | Files | "hey, open my resume", "find my invoice" then "open the second one", "where is my budget spreadsheet", "open the latest download", "open my last screenshot" |
+| Clipboard | "hey, what did i copy", "paste the second one", "copy the third one", "paste the link i copied", "clear my clipboard history" (last 5, memory only) |
 | Phone | "hey, send this to my phone", "send the link to my phone", "send buy milk to my phone" (Telegram) |
 
 **Sounds:** a tick means it heard you, two rising ticks mean done, and a low tone means it couldn't.
@@ -99,7 +100,7 @@ do_not_disturb = true
 | Currency pair, city | open.er-api.com, wttr.in | Exchange rate and weather questions |
 | Your message | Telegram | "send ... to my phone", reminders, long builds |
 
-Never sent: audio, anything you say without "hey", your files or file names, your screen.
+Never sent: audio, anything you say without "hey", your files or file names, your clipboard history, your screen.
 
 ## Free Groq limits
 
@@ -127,6 +128,7 @@ openWakeWord "hey jarvis" ─▶ island: Listening          ▼
 | `commands.py` | Instant offline commands |
 | `features.py` | Routines, selected text, dev commands, reminders, notes, phone |
 | `files.py` | Find and open files by voice |
+| `clipboard.py` | Clipboard history (memory only) |
 | `brain.py` | Answers: exchange rates, weather, Groq, web search |
 | `island.py` | The Dynamic Island pop-up (GTK 3, system Python) |
 | `toggle.py` | Tray icon and Super+J |

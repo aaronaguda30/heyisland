@@ -11,7 +11,7 @@ INTENT = re.compile(
     r"what|what's|whats|who|who's|when|where|why|how|which|is|are|was|were|can|could|do|does|did|"
     r"will|should|tell|check|give|find|define|explain|convert|calculate|"
     r"summari[sz]e|fix|correct|make|rewrite|translate|reply|write|paste|send|remind|timer|cancel|clear|"
-    r"note|take a note|remember|read|list|run|build|git|project|reload|edit|switch to|locate|look for|\w+ mode)\b")
+    r"note|take a note|remember|read|list|run|build|git|project|reload|edit|switch to|locate|look for|copy|\w+ mode)\b")
 CHATTER = re.compile(r"\b(guys|everyone|everybody|welcome back|subscribe|what's up|whats up)\b")
 
 

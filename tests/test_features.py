@@ -10,6 +10,7 @@ def feat(calls, monkeypatch, tmp_path):
     monkeypatch.setattr(F, "REMINDERS", tmp_path / "reminders.json")
     monkeypatch.setattr(F, "NOTES", tmp_path / "notes.md")
     monkeypatch.setattr(F.Features, "_reminder_loop", lambda self: None)
+    monkeypatch.setattr(F.clipboard.ClipboardHistory, "start", lambda self: None)
     monkeypatch.setattr(F.Features, "_selected_text", staticmethod(lambda: "some selected text"))
     started = []
 

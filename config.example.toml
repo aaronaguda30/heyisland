@@ -115,6 +115,15 @@ max_depth = 5                   # how many folders deep to look
 time_limit_seconds = 2.5        # stop searching after this long
 
 # ---------------------------------------------------------------------------
+# CLIPBOARD HISTORY: "hey, what did i copy", "paste the second one",
+# "paste the link i copied". Kept in memory only, never saved or sent.
+# Copies from password managers are skipped.
+# ---------------------------------------------------------------------------
+[clipboard]
+enabled = true
+keep = 5                        # how many copies to remember (1-20)
+
+# ---------------------------------------------------------------------------
 # PHONE: "hey, send this to my phone", reminders and long builds go to Telegram.
 # Needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID (see KEYS above).
 # ---------------------------------------------------------------------------
