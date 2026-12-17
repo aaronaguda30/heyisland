@@ -111,3 +111,14 @@ def test_settings_saved_elsewhere_are_picked_up(feat, monkeypatch, tmp_path):
 def test_open_settings_opens_the_window(feat, calls):
     assert feat.handle("open git settings", "KEY") == "Opening HeyIsland settings."
     assert calls[-1][0] == "/usr/bin/python3" and calls[-1][1].endswith("app.py") and calls[-1][2:] == ("--settings", "git")
+
+
+def test_keys_saved_in_the_app_are_picked_up(feat, monkeypatch, tmp_path):
+    secrets = tmp_path / "secrets.env"
+    monkeypatch.setattr(F.settings, "SECRETS", secrets)
+    feat.handle("what time is it", "KEY")
+    secrets.write_text("TELEGRAM_BOT_TOKEN=1:abc\nTELEGRAM_CHAT_ID=42\n")
+    monkeypatch.setattr(F.settings, "secret", lambda name, cfg=None: {"TELEGRAM_BOT_TOKEN": "1:abc",
+                                                                       "TELEGRAM_CHAT_ID": "42"}.get(name))
+    feat.handle("what time is it", "KEY")
+    assert (feat.tg_token, feat.tg_chat) == ("1:abc", "42")

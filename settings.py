@@ -26,6 +26,10 @@ REMINDERS = CONF_DIR / "reminders.json"
 LAST_RUN = CONF_DIR / "last_run.log"
 LOG = CONF_DIR / "heyisland.log"
 ENABLED = CONF_DIR / "enabled"
+# Groq models for the free plan. Change them in the app (Connections) or [models] in config.toml.
+MODEL_DEFAULTS = {"answers": "qwen/qwen3.8-27b", "answers_backup": "openai/gpt-oss-20b",
+                  "web_search": "openai/gpt-oss-120b", "web_search_backup": "openai/gpt-oss-20b",
+                  "vision": "qwen/qwen3.8-27b"}
 SOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), f"{APP}.sock")
 
 
@@ -166,3 +170,49 @@ def example_notes():
         else:
             block = []
     return notes, about
+
+
+# ---------------------------------------------------------------------------- writing keys
+def secret_source(name, cfg=None):
+    """Where a key comes from: "environment", "secrets.env", an extra file's path, or None."""
+    if os.environ.get(name):
+        return "environment"
+    if _read_env_file(SECRETS).get(name):
+        return "secrets.env"
+    try:
+        cfg = cfg if cfg is not None else load_config()
+        for f in cfg.get("secrets", {}).get("extra_env_files", []):
+            if _read_env_file(f).get(name):
+                return f
+    except (OSError, tomllib.TOMLDecodeError):
+        pass
+    return None
+
+
+def set_secret(name, value):
+    """Save a key in secrets.env (private to you). An empty value removes it.
+    Other lines and comments in the file are kept."""
+    import re
+    if not re.fullmatch(r"[A-Z][A-Z0-9_]*", name):
+        raise ValueError("Bad key name")
+    value = (value or "").strip()
+    if any(c in value for c in "\n\r\"'"):
+        raise ValueError("A key can't contain quotes or line breaks.")
+    CONF_DIR.mkdir(parents=True, exist_ok=True)
+    lines = SECRETS.read_text().splitlines() if SECRETS.exists() else [
+        "# Private keys for HeyIsland. This file never leaves your computer."]
+    out, done = [], False
+    for line in lines:
+        key = line.split("=", 1)[0].strip().removeprefix("export ").strip() if "=" in line else None
+        if key == name:
+            if value and not done:
+                out.append(f"{name}={value}")
+            done = True
+        else:
+            out.append(line)
+    if value and not done:
+        out.append(f"{name}={value}")
+    tmp = SECRETS.with_suffix(".env.tmp")
+    tmp.write_text("\n".join(out) + "\n")
+    tmp.chmod(0o600)
+    tmp.replace(SECRETS)

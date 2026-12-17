@@ -116,10 +116,11 @@ def screenshot(whole=False):
             pass
 
 
-def ask_image(question, jpeg, key, instructions, max_tokens=700):
+def ask_image(question, jpeg, key, instructions, max_tokens=700, model=None):
+    from brain import reasoning_options
+    model = model or VISION_MODEL
     img = base64.b64encode(jpeg).decode()
-    body = {"model": VISION_MODEL, "max_tokens": max_tokens, "temperature": 0.3,
-            "reasoning_format": "hidden", "reasoning_effort": "none",
+    body = {"model": model, "max_tokens": max_tokens, "temperature": 0.3, **reasoning_options(model),
             "messages": [
                 {"role": "system", "content": "You look at a screenshot of the user's Linux laptop screen and answer "
                                               "their question about it. " + instructions +

@@ -34,7 +34,7 @@ import commands
 import control
 import features
 import settings
-from brain import Brain
+from brain import Brain, groq_key
 from triggers import STRONG, clean, trigger
 
 HERE = settings.HERE
@@ -141,6 +141,7 @@ class HeyIsland:
 
     # ---------- one sentence ----------
     def process(self, audio):
+        self.brain.key = groq_key()          # a key saved or removed in the app works right away
         armed = self.armed_kind if time.time() < self.armed_until else None
         quick = self.transcribe(self.fast, audio)
         if trigger(quick, armed) is None and armed != "strong":

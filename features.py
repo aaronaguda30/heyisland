@@ -19,6 +19,7 @@ from pathlib import Path
 
 import httpx
 
+import brain
 import clipboard
 import commands
 import devtools
@@ -67,6 +68,7 @@ class Features:
             self.cfg = getattr(self, "cfg", {})
             return f"Settings error: {e}"
         commands.configure(self.cfg)
+        self.models = brain.configure_models(self.cfg)
         self.files.configure(self.cfg, list(commands.SITES) + list(commands.APPS))
         self.clipboard.configure(self.cfg)
         self.devtools.configure(self.cfg)
@@ -77,10 +79,14 @@ class Features:
 
     @staticmethod
     def _mtime():
-        try:
-            return CONFIG.stat().st_mtime
-        except OSError:
-            return 0
+        """Settings and keys file times, so changes made in the app are picked up."""
+        out = []
+        for f in (CONFIG, settings.SECRETS):
+            try:
+                out.append(f.stat().st_mtime)
+            except OSError:
+                out.append(0)
+        return tuple(out)
 
     def _reload_if_changed(self):
         """Pick up changes saved in the settings window without "reload settings"."""
@@ -511,7 +517,7 @@ class Features:
             self.sound("fail")
             self.island("fail", text="Couldn't take a screenshot (is scrot installed?)")
             return
-        out = look.ask_image(question, jpeg, self.key, cfg.get("instructions", ""))
+        out = look.ask_image(question, jpeg, self.key, cfg.get("instructions", ""), model=self.models["vision"])
         if not out:
             self.sound("fail")
             self.island("fail", text="Couldn't reach Groq")

@@ -13,8 +13,27 @@ import httpx
 import settings
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
-GROQ_MODELS = ["qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
-SEARCH_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
+MODEL_DEFAULTS = settings.MODEL_DEFAULTS
+GROQ_MODELS = [MODEL_DEFAULTS["answers"], MODEL_DEFAULTS["answers_backup"]]
+SEARCH_MODELS = [MODEL_DEFAULTS["web_search"], MODEL_DEFAULTS["web_search_backup"]]
+
+
+def configure_models(cfg):
+    """Use the models from [models] in config.toml (e.g. bigger ones on a paid Groq plan)."""
+    global GROQ_MODELS, SEARCH_MODELS
+    m = {**MODEL_DEFAULTS, **{k: v.strip() for k, v in cfg.get("models", {}).items() if isinstance(v, str) and v.strip()}}
+    GROQ_MODELS = list(dict.fromkeys([m["answers"], m["answers_backup"]]))
+    SEARCH_MODELS = list(dict.fromkeys([m["web_search"], m["web_search_backup"]]))
+    return m
+
+
+def reasoning_options(model):
+    """Extra options only the reasoning models understand; other models would reject them."""
+    if model.startswith("qwen/qwen3"):
+        return {"reasoning_format": "hidden", "reasoning_effort": "none"}
+    if "gpt-oss" in model:
+        return {"reasoning_effort": "low"}
+    return {}
 NO_LIVE = re.compile(r"(don't|do not|cannot|can't) (have )?(access|browse|check)|real-time|live (data|updates|scores)|"
                      r"knowledge cutoff|as of my|check a (live|reliable)|i'm not able to", re.I)
 SYSTEM = ("You are HeyIsland, a concise assistant on {who} Linux laptop{where}. Your answer is shown "
@@ -43,12 +62,8 @@ def groq_key():
 
 def groq(messages, key, max_tokens=300):
     for model in GROQ_MODELS:
-        body = {"model": model, "messages": messages, "max_tokens": max_tokens, "temperature": 0.4}
-        if model.startswith("qwen"):
-            body["reasoning_format"] = "hidden"
-            body["reasoning_effort"] = "none"
-        else:
-            body["reasoning_effort"] = "low"
+        body = {"model": model, "messages": messages, "max_tokens": max_tokens, "temperature": 0.4,
+                **reasoning_options(model)}
         try:
             r = httpx.post(GROQ_URL, json=body, headers={"Authorization": f"Bearer {key}"}, timeout=20)
             if r.status_code != 200:
@@ -67,7 +82,7 @@ def search_answer(messages, key):
     """Ask a gpt-oss model that browses the web itself (Groq browser_search tool)."""
     for model in SEARCH_MODELS:
         body = {"model": model, "messages": messages, "tools": [{"type": "browser_search"}],
-                "tool_choice": "required", "reasoning_effort": "low", "max_tokens": 900}
+                "tool_choice": "required", "max_tokens": 900, **reasoning_options(model)}
         try:
             r = httpx.post(GROQ_URL, json=body, headers={"Authorization": f"Bearer {key}"}, timeout=45)
             if r.status_code != 200:
@@ -123,9 +138,11 @@ class Brain:
         self.key = groq_key()
         self.history = []
         try:
-            a = settings.load_config().get("assistant", {})
+            cfg = settings.load_config()
         except Exception:          # a broken config must not stop answers
-            a = {}
+            cfg = {}
+        configure_models(cfg)
+        a = cfg.get("assistant", {})
         name, country = a.get("user_name", "").strip(), a.get("country", "").strip()
         self.home = a.get("currency", "USD").upper()
         self.fill = {

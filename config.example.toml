@@ -19,6 +19,18 @@ currency_symbol = "$"
 [secrets]
 extra_env_files = []            # e.g. ["~/.hermes/.env"]
 
+# ---------------------------------------------------------------------------
+# MODELS: which Groq models answer. Easiest to change in the HeyIsland app
+# (Connections), which lists every model your key can use. On a paid Groq plan
+# you can pick bigger ones. Any model id from https://console.groq.com/docs/models
+# ---------------------------------------------------------------------------
+[models]
+answers = "qwen/qwen3.8-27b"            # normal questions and selected-text actions
+answers_backup = "openai/gpt-oss-20b"   # used if the first one fails
+web_search = "openai/gpt-oss-120b"      # live questions; needs Groq's browser search (gpt-oss models)
+web_search_backup = "openai/gpt-oss-20b"
+vision = "qwen/qwen3.8-27b"             # "what's on my screen"; needs a model that reads images
+
 [browser]
 command = "brave-browser"       # or "google-chrome", "firefox", "chromium"
 search_url = "https://duckduckgo.com/?q={q}"   # "hey, search for ..." uses this
