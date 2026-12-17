@@ -501,6 +501,7 @@ class Window(Gtk.ApplicationWindow):
             combo = Gtk.ComboBoxText.new_with_entry()
             combo.set_hexpand(True)
             named(combo, f"{title} model")
+            named(combo.get_child(), f"{title} model")
             self.model_boxes[k] = combo
             lab = label(title, xalign=1)
             lab.set_mnemonic_widget(combo)

@@ -165,7 +165,7 @@ def test_words_that_are_not_files_are_sent_as_text(phone, monkeypatch):
 
 def test_phone_media_needs_setup(feat):
     feat.tg_token = None
-    with pytest.raises(F.Failed, match="Connections"):
+    with pytest.raises(F.Failed, match="Phone"):
         feat.handle("send a screenshot to my phone", "KEY")
 
 

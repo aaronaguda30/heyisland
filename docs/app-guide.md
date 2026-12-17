@@ -71,7 +71,7 @@ Receiving needs a bot that only HeyIsland uses: Telegram lets one program read a
 - Every switch, field and icon-only control has a name a screen reader (Orca) reads out.
 - Status is never shown by colour alone: there's always a ✓, ! or ✗ and words.
 - Colours are chosen for contrast on both light and dark themes.
-- Text follows your system font size, and the window works down to 640 × 480.
+- Text follows your system font size, and the window works at about 800 × 480 and larger.
 
 ## Design rules (for contributors)
 

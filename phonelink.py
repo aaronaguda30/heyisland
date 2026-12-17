@@ -129,7 +129,7 @@ class Receiver:
             return False, "setup", "Set up the phone first (bot token)."
         if settings.secret_source("TELEGRAM_BOT_TOKEN", cfg) not in ("secrets.env", "environment"):
             return False, "shared", ("This bot comes from another program's settings, so HeyIsland won't listen on it. "
-                                     "Make a bot just for HeyIsland (step 1) and save it here.")
+                                     "Make a bot just for HeyIsland (Set up your phone, step 1) and save its token.")
         if not chat:
             return False, "setup", "Find and save your chat id first."
         return True, "ready", ""

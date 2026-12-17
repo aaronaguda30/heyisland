@@ -64,9 +64,9 @@ cd ~/heyisland && ./install.sh
 
 The installer creates a Python 3.12 environment (it uses [uv](https://docs.astral.sh/uv/) if you have it), downloads the speech models (about 650 MB), adds **HeyIsland to your app menu** with its icon, starts the tray icon at login and binds **Super+J** to turn HeyIsland on or off.
 
-Then open **HeyIsland** from your app menu. The first time, it opens on **Connections**:
+Then open **HeyIsland** from your app menu. **Home** shows a **Get started** list, with a button for each step:
 
-1. **Groq** (answers, web search, screen and page questions): press *Get a free key*, paste it, *Test*, *Save key*. With a paid Groq plan, pick bigger models in the same page; *Test* lists every model your key can use.
+1. **AI answers** (optional: questions, web search, screen and page questions): press *Get a free key*, paste it, *Test*, *Save key*. With a paid Groq plan, choose bigger models under *Advanced*; *Test* lists every model your key can use.
 2. **Phone** (optional, Telegram): the page walks you through it: create a bot with @BotFather, paste its token, message your bot, *Find my chat*, *Send a test message*, *Save*.
 
 HeyIsland already controls your laptop without any key. Keys are saved only in `~/.config/heyisland/secrets.env` (private to you) and are only sent to the service they belong to. You can also write them there yourself:
@@ -150,7 +150,7 @@ do_not_disturb = true
 | Currency pair, city | open.er-api.com, wttr.in | Exchange rate and weather questions |
 | Your message | Telegram | "send ... to my phone", reminders, long builds |
 | A screenshot or a file you name | Telegram | Only "send a screenshot / my … to my phone" |
-| Your key, to check it | Groq, Telegram | Only when you press Test, Check token, Find my chat or Send a test message in Connections |
+| Your key, to check it | Groq, Telegram | Only when you press Test, Check token, Find my chat or Send a test message in the app |
 
 Never sent: audio, anything you say without "hey", your clipboard history, and your screen or files unless you ask to send or ask about them. Things you send from your phone come to your laptop through Telegram, from your own bot.
 
@@ -158,7 +158,7 @@ Never sent: audio, anything you say without "hey", your clipboard history, and y
 
 Per model on the free plan (checked December 2026): 10 requests per minute, 100 requests per day, 8,000 tokens per minute and 200,000 tokens per day. They refill continuously (about 1 request every 14 minutes) and there is no monthly cap. Laptop commands, exchange rates and weather don't use Groq at all. Normal questions use `qwen/qwen3.8-27b`, and live questions use `openai/gpt-oss-120b` with Groq's built-in browser search, falling back to `gpt-oss-20b`.
 
-**Paid plan or other models:** put your paid key in the app (Connections → Groq) and choose the models there, or set `[models]` in `config.toml`. Web search needs a model with Groq's browser search (the gpt-oss models) and screen questions need one that reads images.
+**Paid plan or other models:** put your paid key in the app (**AI answers**) and choose the models under *Advanced*, or set `[models]` in `config.toml`. Web search needs a model with Groq's browser search (the gpt-oss models) and screen questions need one that reads images.
 
 ## How it works
 
@@ -192,7 +192,7 @@ openWakeWord "hey jarvis" ─▶ island: Listening          ▼
 | `control.py` | Start, stop and check HeyIsland; reads the history from the log |
 | `compose.py` | The box to type a message for your phone (and attach files) |
 | `phonelink.py` | Phone → laptop: receives from your bot and saves into Island Files |
-| `connect.py` | Checks for the Connections page: Groq key and models, Telegram bot, chat and test message |
+| `connect.py` | Checks for the AI answers and Phone pages: Groq key and models, Telegram bot, chat and test message |
 | `toggle.py` | Super+J (`--toggle`); kept for old autostart entries |
 | `settings_ui.py` | The settings pages (shown in the app, or on their own) |
 | `icons/` | App icon and tray icons (SVG) |
@@ -208,7 +208,7 @@ openWakeWord "hey jarvis" ─▶ island: Listening          ▼
 - **App or git helper says "No project set":** say "hey, project <name>"; projects are looked up in `[dev] project_roots`.
 - **Paste doesn't work in a terminal:** terminals paste with Ctrl+Shift+V; "paste the second one" puts the item on the clipboard, so press Ctrl+Shift+V yourself.
 - **A button in the app seems to do nothing:** look in `~/.config/heyisland/app-errors.log`.
-- **Phone → laptop says the bot comes from another program:** receiving needs a bot only HeyIsland uses. In Telegram, @BotFather → /newbot, then save the new token in Connections. Sending can keep using any bot.
+- **Phone → laptop says the bot comes from another program:** receiving needs a bot only HeyIsland uses. In Telegram, @BotFather → /newbot, then save the new token on the app's **Phone** page. Sending can keep using any bot.
 - **Settings window changes not used:** HeyIsland reloads after its next command; if the file has an error, the window shows it and nothing is saved.
 
 ## Contributing

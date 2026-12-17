@@ -60,7 +60,7 @@ TELEGRAM_CHAT_ID=
 EOF
 fi
 chmod 600 "$CONF/config.toml" "$CONF/secrets.env"
-echo "Add your keys in the HeyIsland app (Connections), or in $CONF/secrets.env."
+echo "Open HeyIsland: the Get started list on Home sets up AI answers and your phone."
 
 say "5/6 App menu, icon and start at login"
 ICONS="$HOME/.local/share/icons/hicolor"

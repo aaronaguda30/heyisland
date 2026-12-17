@@ -719,7 +719,7 @@ class Features:
 
     def _need_phone(self):
         if not (self.cfg.get("phone", {}).get("enabled", True) and self.tg_token and self.tg_chat):
-            raise Failed("Set up your phone first: HeyIsland app → Connections.")
+            raise Failed("Set up your phone first: open HeyIsland → Phone.")
 
     # what is selected / just taken
     @staticmethod

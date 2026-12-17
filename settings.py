@@ -26,7 +26,7 @@ REMINDERS = CONF_DIR / "reminders.json"
 LAST_RUN = CONF_DIR / "last_run.log"
 LOG = CONF_DIR / "heyisland.log"
 ENABLED = CONF_DIR / "enabled"
-# Groq models for the free plan. Change them in the app (Connections) or [models] in config.toml.
+# Groq models for the free plan. Change them in the app (AI answers → Advanced) or [models] in config.toml.
 MODEL_DEFAULTS = {"answers": "qwen/qwen3.8-27b", "answers_backup": "openai/gpt-oss-20b",
                   "web_search": "openai/gpt-oss-120b", "web_search_backup": "openai/gpt-oss-20b",
                   "vision": "qwen/qwen3.8-27b"}

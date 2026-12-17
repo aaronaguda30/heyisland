@@ -25,7 +25,7 @@ TITLES = {
     "island": "Island", "routines": "Routines", "dev": "Dev commands", "app": "App helper", "git": "Git helper",
     "files": "Files", "clipboard": "Clipboard", "screen": "Screen", "page": "Web pages", "phone": "Phone",
 }
-HIDDEN = {"models"}                     # edited on the app's Connections page
+HIDDEN = {"models"}                     # edited on the app's AI answers page
 ORDER = ["assistant", "routines", "dev", "app", "git", "files", "clipboard", "screen", "page", "browser",
          "sites", "apps", "island", "phone", "secrets"]
 MAP_HELP = "One per line:  name = value"
@@ -94,6 +94,11 @@ class Field:
         else:
             self.widget = Gtk.Entry(text=str(value), hexpand=True)
         self.note = note
+        # the name a screen reader says: the label shown next to it, plus its note
+        target = self.widget.get_child() if isinstance(self.widget, Gtk.ScrolledWindow) else self.widget
+        target.get_accessible().set_name(nice(key))
+        if note:
+            target.get_accessible().set_description(note)
 
     def value(self):
         if self.kind is bool:
@@ -235,6 +240,7 @@ class SettingsPanel(Gtk.Box):
             self.add_routine(name, r)
         add = Gtk.Box(spacing=8, margin_top=10)
         self.new_name = Gtk.Entry(placeholder_text="new routine name, e.g. study")
+        self.new_name.get_accessible().set_name("New routine name")
         btn = Gtk.Button(label="Add routine")
         btn.connect("clicked", self.on_add_routine)
         add.pack_start(self.new_name, False, False, 0)

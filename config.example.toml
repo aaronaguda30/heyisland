@@ -21,7 +21,7 @@ extra_env_files = []            # e.g. ["~/.myagent/.env"]
 
 # ---------------------------------------------------------------------------
 # MODELS: which Groq models answer. Easiest to change in the HeyIsland app
-# (Connections), which lists every model your key can use. On a paid Groq plan
+# (AI answers → Advanced), which lists every model your key can use. On a paid Groq plan
 # you can pick bigger ones. Any model id from https://console.groq.com/docs/models
 # ---------------------------------------------------------------------------
 [models]
@@ -179,7 +179,7 @@ allow_commit = false            # true lets "hey, commit it" commit the STAGED c
 # PHONE: laptop -> phone: "hey, send this / a screenshot / my resume to my phone",
 # reminders and long builds. Phone -> laptop: send your bot text, links, photos,
 # videos, voice notes or files and they're saved in the inbox folder.
-# Set it up in the HeyIsland app (Connections). Receiving needs a bot that only
+# Set it up in the HeyIsland app (Phone page). Receiving needs a bot that only
 # HeyIsland uses, and only accepts messages from your own chat.
 # ---------------------------------------------------------------------------
 [phone]
