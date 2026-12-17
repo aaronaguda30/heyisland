@@ -93,6 +93,7 @@ By contributing you agree that your work is released under the [MIT License](LIC
 | `island.py` | The Dynamic Island pop-up (GTK 3, runs with the system Python) |
 | `app.py` | The app window and tray icon; add a page here for new screens |
 | `control.py` | Start/stop/check HeyIsland and read history (standard library only) |
+| `connect.py` | Groq and Telegram checks for the Connections page (standard library only, never raises) |
 | `toggle.py` | Super+J (`--toggle`) |
 | `settings_ui.py` | Settings window; built from config.example.toml, so a new option there shows up automatically |
 | `settings.py` | Paths, config and keys |

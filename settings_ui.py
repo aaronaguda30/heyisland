@@ -25,6 +25,7 @@ TITLES = {
     "island": "Island", "routines": "Routines", "dev": "Dev commands", "app": "App helper", "git": "Git helper",
     "files": "Files", "clipboard": "Clipboard", "screen": "Screen", "page": "Web pages", "phone": "Phone",
 }
+HIDDEN = {"models"}                     # edited on the app's Connections page
 ORDER = ["assistant", "routines", "dev", "app", "git", "files", "clipboard", "screen", "page", "browser",
          "sites", "apps", "island", "phone", "secrets"]
 MAP_HELP = "One per line:  name = value"
@@ -141,7 +142,7 @@ class SettingsPanel(Gtk.Box):
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, hexpand=True, vexpand=True)
         side = Gtk.StackSidebar(stack=self.stack, width_request=170)
         for sec, val in self.data.items():
-            if not isinstance(val, dict):
+            if not isinstance(val, dict) or sec in HIDDEN:
                 continue
             page = self.routines_page(val) if sec == "routines" else self.section_page(sec, val)
             self.stack.add_titled(page, sec, TITLES.get(sec, sec.replace("_", " ").capitalize()))
@@ -271,7 +272,12 @@ class SettingsPanel(Gtk.Box):
 
     # ------------------------------------------------------------------ save
     def collect(self):
-        out = {}
+        """Your current settings with the shown pages replaced (sections not shown here are kept)."""
+        try:
+            current = settings.load_config()
+        except (OSError, tomllib.TOMLDecodeError):
+            current = {}
+        out = {s: v for s, v in current.items() if s in HIDDEN or s not in self.data}
         for (sec, key), f in self.fields.items():
             if key is None:
                 out[sec] = f.value()

@@ -55,15 +55,20 @@ cd ~/heyisland && ./install.sh
 
 The installer creates a Python 3.12 environment (it uses [uv](https://docs.astral.sh/uv/) if you have it), downloads the speech models (about 650 MB), adds **HeyIsland to your app menu** with its icon, starts the tray icon at login and binds **Super+J** to turn HeyIsland on or off.
 
-Then add your keys to `~/.config/heyisland/secrets.env`:
+Then open **HeyIsland** from your app menu. The first time, it opens on **Connections**:
+
+1. **Groq** (answers, web search, screen and page questions): press *Get a free key*, paste it, *Test*, *Save key*. With a paid Groq plan, pick bigger models in the same page; *Test* lists every model your key can use.
+2. **Phone** (optional, Telegram): the page walks you through it: create a bot with @BotFather, paste its token, message your bot, *Find my chat*, *Send a test message*, *Save*.
+
+HeyIsland already controls your laptop without any key. Keys are saved only in `~/.config/heyisland/secrets.env` (private to you) and are only sent to the service they belong to. You can also write them there yourself:
 
 ```sh
 GROQ_API_KEY=gsk_...        # free at https://console.groq.com/keys
-TELEGRAM_BOT_TOKEN=...      # optional, for "send to my phone" (from @BotFather)
-TELEGRAM_CHAT_ID=...        # optional, your Telegram user id
+TELEGRAM_BOT_TOKEN=...      # optional, from @BotFather
+TELEGRAM_CHAT_ID=...        # optional, your Telegram chat id
 ```
 
-Open **HeyIsland** from your app menu (or run `/usr/bin/python3 ~/heyisland/app.py &`).
+To open it from a terminal: `/usr/bin/python3 ~/heyisland/app.py &`.
 
 ## The app
 
@@ -72,6 +77,7 @@ Open **HeyIsland** from your app menu (or run `/usr/bin/python3 ~/heyisland/app.
 | Page | What's there |
 |---|---|
 | Home | On/off switch, microphone level (with a one-click fix), which keys are connected, things to try, recent commands |
+| Connections | Groq key (test, save, replace with a paid key) and models; step-by-step phone setup with a test message |
 | History | What HeyIsland heard and did since it started (speech without "hey" is never logged) |
 | What you can say | Every command, searchable |
 | Settings | Every option as a text field, switch or list |
@@ -94,7 +100,7 @@ Everything personal lives in `~/.config/heyisland/`, never in this folder:
 
 | File | What |
 |---|---|
-| `config.toml` | Your name, country and currency, browser, sites, apps, **routines**, **dev commands**, app and git helpers, files, clipboard, screen, pages, phone. See [config.example.toml](config.example.toml). |
+| `config.toml` | Your name, country and currency, browser, sites, apps, **routines**, **dev commands**, models, app and git helpers, files, clipboard, screen, pages, phone. See [config.example.toml](config.example.toml). |
 | `config.toml.bak` | The previous settings, kept each time the settings window saves |
 | `app.log` | Output of the app started with "hey, start the app" |
 | `secrets.env` | Your keys (chmod 600) |
@@ -127,12 +133,15 @@ do_not_disturb = true
 | Search query | YouTube | "play ... on YouTube" |
 | Currency pair, city | open.er-api.com, wttr.in | Exchange rate and weather questions |
 | Your message | Telegram | "send ... to my phone", reminders, long builds |
+| Your key, to check it | Groq, Telegram | Only when you press Test, Check token, Find my chat or Send a test message in Connections |
 
 Never sent: audio, anything you say without "hey", your files or file names, your clipboard history, your screen (unless you ask about it).
 
 ## Free Groq limits
 
 Per model on the free plan (checked December 2026): 10 requests per minute, 100 requests per day, 8,000 tokens per minute and 200,000 tokens per day. They refill continuously (about 1 request every 14 minutes) and there is no monthly cap. Laptop commands, exchange rates and weather don't use Groq at all. Normal questions use `qwen/qwen3.8-27b`, and live questions use `openai/gpt-oss-120b` with Groq's built-in browser search, falling back to `gpt-oss-20b`.
+
+**Paid plan or other models:** put your paid key in the app (Connections → Groq) and choose the models there, or set `[models]` in `config.toml`. Web search needs a model with Groq's browser search (the gpt-oss models) and screen questions need one that reads images.
 
 ## How it works
 
@@ -164,6 +173,7 @@ openWakeWord "hey jarvis" ─▶ island: Listening          ▼
 | `island.py` | The Dynamic Island pop-up (GTK 3, system Python) |
 | `app.py` | The HeyIsland app: tray icon and window (GTK 3, system Python, one copy at a time) |
 | `control.py` | Start, stop and check HeyIsland; reads the history from the log |
+| `connect.py` | Checks for the Connections page: Groq key and models, Telegram bot, chat and test message |
 | `toggle.py` | Super+J (`--toggle`); kept for old autostart entries |
 | `settings_ui.py` | The settings pages (shown in the app, or on their own) |
 | `icons/` | App icon and tray icons (SVG) |
