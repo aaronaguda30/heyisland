@@ -82,6 +82,7 @@ By contributing you agree that your work is released under the [MIT License](LIC
 | `triggers.py` | Which sentences count ("hey …"); pure and well tested |
 | `commands.py` | Instant offline commands: media, browser, apps, YouTube |
 | `features.py` | Routines, selected text, dev commands, reminders, notes, phone |
+| `files.py` | Find and open files by voice (no index, nothing stored) |
 | `brain.py` | Answers: exchange rates, weather, Groq, web search |
 | `island.py` | The Dynamic Island pop-up (GTK 3, runs with the system Python) |
 | `toggle.py` | Tray icon and the on/off shortcut |

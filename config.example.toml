@@ -105,6 +105,16 @@ phone_if_longer_than_seconds = 60
 "what changed" = "git diff --stat"
 
 # ---------------------------------------------------------------------------
+# FILES: "hey, open my resume", "find my invoice", "open the latest download".
+# Folders are searched when you ask (no index is kept). Earlier folders win ties.
+# Hidden folders and build folders (node_modules, target, venv ...) are skipped.
+# ---------------------------------------------------------------------------
+[files]
+roots = ["~/Desktop", "~/Documents", "~/Downloads", "~/Pictures", "~/Videos", "~/Music", "~"]
+max_depth = 5                   # how many folders deep to look
+time_limit_seconds = 2.5        # stop searching after this long
+
+# ---------------------------------------------------------------------------
 # PHONE: "hey, send this to my phone", reminders and long builds go to Telegram.
 # Needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID (see KEYS above).
 # ---------------------------------------------------------------------------
