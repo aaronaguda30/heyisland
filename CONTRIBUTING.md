@@ -85,6 +85,7 @@ By contributing you agree that your work is released under the [MIT License](LIC
 | `files.py` | Find and open files by voice (no index, nothing stored) |
 | `clipboard.py` | Clipboard history, memory only |
 | `look.py` | Screen and web-page questions |
+| `devtools.py` | App helper and git helper (never pushes) |
 | `brain.py` | Answers: exchange rates, weather, Groq, web search |
 | `island.py` | The Dynamic Island pop-up (GTK 3, runs with the system Python) |
 | `toggle.py` | Tray icon and the on/off shortcut |

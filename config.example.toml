@@ -140,6 +140,30 @@ max_chars = 14000               # how much of the page to send (Groq free plan: 
 summary_instructions = "Summarise the page in 3-5 short bullet-free sentences. Lead with the main point."
 
 # ---------------------------------------------------------------------------
+# APP HELPER: "hey, is port 8080 free", "what's on port 3000", "free port 8080",
+# "start the app", "stop the app", "is my app running", "explain the last error".
+# Works on the current project. Leave start_command and port empty to detect them
+# (Spring Boot, Gradle, npm, Django).
+# ---------------------------------------------------------------------------
+[app]
+start_command = ""              # e.g. "./mvnw spring-boot:run -Dspring-boot.run.profiles=dev"
+port = 0                        # 0 = detect (server.port, 8080, 5173, 3000 ...)
+allow_stop_port = true          # "free port 8080" may stop your own programs on that port
+
+# ---------------------------------------------------------------------------
+# GIT HELPER: "hey, write a commit message", "review my changes",
+# "write a pr description", "which branch", "last commit", "what did i do today".
+# Messages are copied to the clipboard. HeyIsland never pushes.
+# ---------------------------------------------------------------------------
+[git]
+commit_style = "conventional"   # "conventional", "simple" or "gitmoji"
+commit_instructions = "One short subject line under 65 characters in the imperative mood. Add a short body only if the change needs explaining."
+review_instructions = "List only real problems: bugs, missing error handling, security issues, leftover debug code. Max 5 points, most important first. Say 'Looks good' if none."
+pr_instructions = "A short title line, then 'What' and 'Why' in 2-4 plain sentences, then how it was tested."
+max_diff_chars = 12000          # bigger diffs are cut (Groq free plan: 8,000 tokens a minute)
+allow_commit = false            # true lets "hey, commit it" commit the STAGED changes with the last message
+
+# ---------------------------------------------------------------------------
 # PHONE: "hey, send this to my phone", reminders and long builds go to Telegram.
 # Needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID (see KEYS above).
 # ---------------------------------------------------------------------------

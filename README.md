@@ -26,6 +26,8 @@
 | Selected text | Select text anywhere, then "hey, explain this", "summarize this", "fix the grammar", "make this shorter", "translate this to Spanish", "reply to this", then "paste it" |
 | Routines | "hey, work mode", "movie mode", "normal mode": your own tabs, apps, volume and Do Not Disturb |
 | Dev | "hey, run the tests", "build", "git status", "what changed", "project my-api" (Maven, Gradle, npm detected) |
+| App helper | "hey, is port 8080 free", "what's on port 3000", "which ports are in use", "free port 8080", "start the app", "is my app running", "stop the app", "show the last exception", "explain the last error" |
+| Git helper | "hey, write a commit message", "review my changes", "write a pr description", "which branch", "last commit", "what did i do today" (copied to the clipboard; never pushes) |
 | Reminders | "hey, remind me in 25 minutes to stretch", "remind me at 5:30 pm to call mom", "set a timer for 10 minutes" |
 | Notes | "hey, note: ask about the deadline", "read my notes", "open my notes" |
 | Files | "hey, open my resume", "find my invoice" then "open the second one", "where is my budget spreadsheet", "open the latest download", "open my last screenshot" |
@@ -98,6 +100,7 @@ do_not_disturb = true
 |---|---|---|
 | The text of a question | Groq | Only questions that aren't laptop commands |
 | Selected text | Groq | Only when you ask "explain this", "fix the grammar", etc. |
+| Your git diff, or the last error | Groq | Only for "write a commit message", "review my changes", "explain the last error" |
 | A screenshot of the window in front | Groq | Only when you ask about your screen. Deleted right after. |
 | The text of the open web page | Groq | Only when you ask to summarise or ask about the page |
 | Search query | YouTube | "play ... on YouTube" |
@@ -134,6 +137,7 @@ openWakeWord "hey jarvis" ─▶ island: Listening          ▼
 | `files.py` | Find and open files by voice |
 | `clipboard.py` | Clipboard history (memory only) |
 | `look.py` | Questions about your screen and the open web page |
+| `devtools.py` | App helper (ports, start/stop, last exception) and git helper |
 | `brain.py` | Answers: exchange rates, weather, Groq, web search |
 | `island.py` | The Dynamic Island pop-up (GTK 3, system Python) |
 | `toggle.py` | Tray icon and Super+J |

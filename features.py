@@ -1,4 +1,4 @@
-"""HeyIsland add-ons: routines, selected-text actions, screen and page questions, dev commands, reminders,
+"""HeyIsland add-ons: routines, selected-text actions, screen and page questions, dev commands, app and git helpers,
 notes, files, clipboard, phone.
 
 handle(text) returns:
@@ -21,6 +21,7 @@ import httpx
 
 import clipboard
 import commands
+import devtools
 import files
 import look
 import settings
@@ -51,6 +52,9 @@ class Features:
         self.lock = threading.Lock()
         self.files = files.Files(lambda *a, **k: run(*a, **k), Failed)
         self.clipboard = clipboard.ClipboardHistory(lambda *a, **k: run(*a, **k))
+        self.devtools = devtools.DevTools(
+            island, sound, lambda msgs: groq(msgs, self.key, max_tokens=700), lambda text: self.clipboard.put(text),
+            lambda: self._find_project(self.project) if self.project else None, STATE_DIR / "app.log", Failed)
         self.reload()
         self.clipboard.start()
         threading.Thread(target=self._reminder_loop, daemon=True).start()
@@ -65,6 +69,7 @@ class Features:
         commands.configure(self.cfg)
         self.files.configure(self.cfg, list(commands.SITES) + list(commands.APPS))
         self.clipboard.configure(self.cfg)
+        self.devtools.configure(self.cfg)
         self.project = self.cfg.get("dev", {}).get("project", "")
         self.tg_token, self.tg_chat = self._telegram()
         return "Settings reloaded."
@@ -81,7 +86,7 @@ class Features:
         self.key = brain_key
         t = re.sub(r"[^\w\s:'.,-]", "", text.lower()).strip(" .,")
         t = re.sub(r"^(please |can you |could you )", "", t)
-        for fn in (self.settings, self.routines, self.phone, self.look, self.selection, self.dev,
+        for fn in (self.settings, self.routines, self.phone, self.look, self.selection, self.dev, self.tools,
                    self.reminders, self.notes, self.clip, self.find_files):
             out = fn(t, text)
             if out is not None:
@@ -440,6 +445,20 @@ class Features:
             self._phone_or_fail("📝 Notes\n" + text[-3500:])
             return "Notes sent to your phone."
         return None
+
+    # ------------------------------------------------------------------ app and git helpers
+    def tools(self, t, raw):
+        start = lambda fn, *a: threading.Thread(target=fn, args=a, daemon=True).start()  # noqa: E731
+        out = self.devtools.handle(t, self.key, start)
+        if out == devtools.ASYNC:
+            return ASYNC
+        if isinstance(out, tuple):
+            if out[0] == "browser":
+                commands.browser(out[1])
+                return f"Opening {out[1]}."
+            self.island("answer", title=out[1], text=out[2])
+            return ASYNC
+        return out
 
     # ------------------------------------------------------------------ screen and page
     def _section(self, name):
