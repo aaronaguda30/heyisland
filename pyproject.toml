@@ -1,7 +1,7 @@
 [project]
 name = "heyisland"
-version = "0.1.0"
-description = "Private, always-listening voice assistant for the Linux desktop with a Dynamic Island pop-up"
+version = "0.3.0"
+description = "Private, always-listening voice assistant for the Linux desktop, with an island pop-up from the taskbar clock"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"

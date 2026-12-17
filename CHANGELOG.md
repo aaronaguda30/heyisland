@@ -4,6 +4,8 @@ What changed in each version of HeyIsland. Newest first. Versions follow [Semant
 
 ## Unreleased
 
+## 0.3.0 (17 December 2026)
+
 ### Added
 - Send exactly what you mean to your phone: files selected in the file manager, the screenshot you just took, a message in your own words, or a typing box with attachments.
 - Phone → laptop: anything you send your HeyIsland bot is saved in `~/Island Files`.
@@ -13,6 +15,9 @@ What changed in each version of HeyIsland. Newest first. Versions follow [Semant
 - The app guide: `docs/app-guide.md`.
 
 ### Fixed
+- An unexpected error in one command no longer stops HeyIsland listening.
+- Reminders are saved all or nothing, so a crash mid-save can't empty them.
+- A build or test run that times out is stopped completely, not only its shell.
 - Copying an image no longer stops the clipboard history.
 - The app now says when a phone bot wasn't saved yet.
 

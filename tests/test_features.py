@@ -302,3 +302,33 @@ def test_copied_image_is_sent_when_the_clipboard_has_no_text(phone, calls, monke
 def test_original_wording(text, cmd, said):
     from triggers import original
     assert original(text, cmd) == said
+
+
+def test_reminders_are_saved_all_or_nothing(feat, monkeypatch):
+    feat._save([{"at": 1, "what": "a"}])
+    real = F.Path.replace
+
+    def crash(self, target):
+        raise OSError("power cut")
+    monkeypatch.setattr(F.Path, "replace", crash)
+    with pytest.raises(OSError):
+        feat._save([{"at": 2, "what": "b"}])
+    monkeypatch.setattr(F.Path, "replace", real)
+    assert feat._load() == [{"at": 1, "what": "a"}]          # the old reminders are still there
+
+
+def test_build_timeout_stops_the_whole_build(feat, tmp_path, monkeypatch):
+    import os as _os
+    monkeypatch.setattr(F, "LAST_RUN", tmp_path / "last_run.log")
+    feat.cfg["dev"] = {"timeout_minutes": 0.02}              # about one second
+    pidfile = tmp_path / "child.pid"
+    feat._dev_job("run the tests", f"sleep 60 & echo $! > {pidfile}; wait", tmp_path)
+    child = int(pidfile.read_text())
+    time.sleep(0.3)
+    try:
+        _os.kill(child, 0)
+        alive = open(f"/proc/{child}/stat").read().split()[2] != "Z"
+    except OSError:
+        alive = False
+    assert not alive, "the build's child process kept running"
+    assert "[timed out]" in (tmp_path / "last_run.log").read_text()

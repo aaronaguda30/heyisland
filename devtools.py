@@ -294,9 +294,9 @@ class DevTools:
         if port and listening().get(port):
             raise self.Failed(f"Port {port} is already in use by {describe(listening()[port])}.")
         self.log_file.write_text(f"$ cd {path}\n$ {cmd}\n\n")
-        log = self.log_file.open("a")
-        self.proc = subprocess.Popen(["bash", "-lc", cmd], cwd=path, stdout=log, stderr=subprocess.STDOUT,
-                                     start_new_session=True)
+        with self.log_file.open("a") as log:          # the app keeps its own copy of the file
+            self.proc = subprocess.Popen(["bash", "-lc", cmd], cwd=path, stdout=log, stderr=subprocess.STDOUT,
+                                         start_new_session=True)
         self.started = time.time()
         start_thread(self._watch_start, path, port)
         return ASYNC

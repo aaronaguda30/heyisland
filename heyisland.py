@@ -181,6 +181,11 @@ class HeyIsland:
             self.sound(self.fail)
             self.island("fail", text=str(e) or "Didn't catch that")
             return
+        except Exception as e:                   # one broken command must never stop HeyIsland listening
+            log(f"error in {cmd!r}: {type(e).__name__}: {e}")
+            self.sound(self.fail)
+            self.island("fail", text="Something went wrong. It's in the log.")
+            return
         if reply is not None:
             log("done:", reply)
             self.sound(self.done)

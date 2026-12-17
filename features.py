@@ -10,6 +10,7 @@ Raises commands.Failed when it is one of these features but cannot be done.
 import json
 import os
 import re
+import signal
 import subprocess
 import threading
 import time
@@ -305,11 +306,16 @@ class Features:
         dev = self.cfg.get("dev", {})
         start = time.time()
         try:
-            p = subprocess.run(["bash", "-lc", shell], cwd=path, capture_output=True, text=True,
-                               timeout=int(dev.get("timeout_minutes", 20)) * 60)
-            out, code = (p.stdout + p.stderr), p.returncode
-        except subprocess.TimeoutExpired as e:
-            out, code = ((e.stdout or b"").decode(errors="ignore") if isinstance(e.stdout, bytes) else (e.stdout or "")), -1
+            p = subprocess.Popen(["bash", "-lc", shell], cwd=path, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                 text=True, start_new_session=True)
+            out = p.communicate(timeout=float(dev.get("timeout_minutes", 20)) * 60)[0]
+            code = p.returncode
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(p.pid, signal.SIGTERM)      # the whole build (mvn, npm...), not only bash
+            except OSError:
+                pass
+            out, code = (p.communicate()[0] or ""), -1
             out += "\n[timed out]"
         secs = time.time() - start
         LAST_RUN.write_text(f"$ cd {path}\n$ {shell}\n(exit {code}, {secs:.0f}s)\n\n{out}")
@@ -422,7 +428,9 @@ class Features:
 
     def _save(self, items):
         STATE_DIR.mkdir(parents=True, exist_ok=True)
-        REMINDERS.write_text(json.dumps(items))
+        tmp = REMINDERS.with_name(REMINDERS.name + ".tmp")
+        tmp.write_text(json.dumps(items))
+        tmp.replace(REMINDERS)                  # all or nothing: a crash mid-write never empties the file
 
     def _add(self, at, what):
         with self.lock:

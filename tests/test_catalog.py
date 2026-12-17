@@ -37,3 +37,11 @@ def test_home_suggestions_are_real_examples():
 def test_readme_feature_table_matches_the_app():
     r = subprocess.run([sys.executable, str(ROOT / "tools" / "readme_features.py"), "--check"])
     assert r.returncode == 0, "Run: python3 tools/readme_features.py"
+
+
+def test_one_version_number():
+    import re
+    import tomllib
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    assert re.fullmatch(r"\d+\.\d+\.\d+", version)
+    assert 'VERSION = "' not in (ROOT / "app.py").read_text(), "app.py must read the version from pyproject.toml"

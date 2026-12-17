@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 import threading
+import tomllib
 from pathlib import Path
 
 import gi
@@ -34,7 +35,17 @@ from settings import MODEL_DEFAULTS  # noqa: E402
 APP_ID = "io.github.kalyanram003.HeyIsland"
 ICONS = settings.HERE / "icons"
 REPO = "https://github.com/kalyanram003/heyisland"
-VERSION = "0.2.0"
+
+
+def _version():
+    """The one version number, from pyproject.toml."""
+    try:
+        return tomllib.loads((settings.HERE / "pyproject.toml").read_text())["project"]["version"]
+    except (OSError, KeyError, tomllib.TOMLDecodeError):
+        return "dev"
+
+
+VERSION = _version()
 
 def mic_volume():
     out = subprocess.run(["pactl", "get-source-volume", "@DEFAULT_SOURCE@"], capture_output=True, text=True).stdout
