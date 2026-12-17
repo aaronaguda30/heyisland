@@ -38,7 +38,8 @@
 | Screen | "hey, what's this error on my screen", "explain what's on my screen", "what's on my whole screen" |
 | Web pages | "hey, summarise this page", "what's this article about", "what does this page say about pricing" |
 | Clipboard | "hey, what did i copy", "paste the second one", "copy the third one", "paste the link i copied", "clear my clipboard history" (last 5, memory only) |
-| Phone | "hey, send this to my phone", "send the link to my phone", "send buy milk to my phone" (Telegram) |
+| Laptop → phone | "hey, send this to my phone" (selection or link), "send a screenshot to my phone", "send this window to my phone", "send my last screenshot to my phone", "send my resume to my phone" (any file), "send the latest download to my phone", "send buy milk to my phone" (Telegram) |
+| Phone → laptop | Send your bot text, links, photos, videos, voice notes or files: they're saved in **~/Island Files**, text and links are copied to your clipboard and a pop-up tells you. Then "hey, open island files", "what did i get from my phone", "open the last photo from my phone", "copy the last link from my phone" |
 
 **Sounds:** a tick means it heard you, two rising ticks mean done, and a low tone means it couldn't.
 **Island:** ![Listening](assets/listening.png) shows when it's listening, thinking, done, or answering. Click it to close.
@@ -77,7 +78,7 @@ To open it from a terminal: `/usr/bin/python3 ~/heyisland/app.py &`.
 | Page | What's there |
 |---|---|
 | Home | On/off switch, microphone level (with a one-click fix), which keys are connected, things to try, recent commands |
-| Connections | Groq key (test, save, replace with a paid key) and models; step-by-step phone setup with a test message |
+| Connections | Groq key (test, save, replace with a paid key) and models; step-by-step phone setup with a test message; "Receive from my phone" and the Island Files folder |
 | History | What HeyIsland heard and did since it started (speech without "hey" is never logged) |
 | What you can say | Every command, searchable |
 | Settings | Every option as a text field, switch or list |
@@ -133,9 +134,10 @@ do_not_disturb = true
 | Search query | YouTube | "play ... on YouTube" |
 | Currency pair, city | open.er-api.com, wttr.in | Exchange rate and weather questions |
 | Your message | Telegram | "send ... to my phone", reminders, long builds |
+| A screenshot or a file you name | Telegram | Only "send a screenshot / my … to my phone" |
 | Your key, to check it | Groq, Telegram | Only when you press Test, Check token, Find my chat or Send a test message in Connections |
 
-Never sent: audio, anything you say without "hey", your files or file names, your clipboard history, your screen (unless you ask about it).
+Never sent: audio, anything you say without "hey", your clipboard history, and your screen or files unless you ask to send or ask about them. Things you send from your phone come to your laptop through Telegram, from your own bot.
 
 ## Free Groq limits
 
@@ -173,6 +175,7 @@ openWakeWord "hey jarvis" ─▶ island: Listening          ▼
 | `island.py` | The Dynamic Island pop-up (GTK 3, system Python) |
 | `app.py` | The HeyIsland app: tray icon and window (GTK 3, system Python, one copy at a time) |
 | `control.py` | Start, stop and check HeyIsland; reads the history from the log |
+| `phonelink.py` | Phone → laptop: receives from your bot and saves into Island Files |
 | `connect.py` | Checks for the Connections page: Groq key and models, Telegram bot, chat and test message |
 | `toggle.py` | Super+J (`--toggle`); kept for old autostart entries |
 | `settings_ui.py` | The settings pages (shown in the app, or on their own) |
@@ -188,6 +191,7 @@ openWakeWord "hey jarvis" ─▶ island: Listening          ▼
 - **"Keep the browser in front":** page questions read the browser window that is in front, so ask while you're on that page.
 - **App or git helper says "No project set":** say "hey, project <name>"; projects are looked up in `[dev] project_roots`.
 - **Paste doesn't work in a terminal:** terminals paste with Ctrl+Shift+V; "paste the second one" puts the item on the clipboard, so press Ctrl+Shift+V yourself.
+- **Phone → laptop says the bot comes from another program:** receiving needs a bot only HeyIsland uses. In Telegram, @BotFather → /newbot, then save the new token in Connections. Sending can keep using any bot.
 - **Settings window changes not used:** HeyIsland reloads after its next command; if the file has an error, the window shows it and nothing is saved.
 
 ## Contributing

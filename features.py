@@ -25,6 +25,7 @@ import commands
 import devtools
 import files
 import look
+import phonelink
 import settings
 from brain import groq
 from commands import Failed, key, run
@@ -107,7 +108,7 @@ class Features:
         t = re.sub(r"[^\w\s:'.,-]", "", text.lower()).strip(" .,")
         t = re.sub(r"^(please |can you |could you )", "", t)
         for fn in (self.settings, self.routines, self.phone, self.look, self.selection, self.dev, self.tools,
-                   self.reminders, self.notes, self.clip, self.find_files):
+                   self.reminders, self.notes, self.inbox, self.clip, self.find_files):
             out = fn(t, text)
             if out is not None:
                 return out
@@ -588,6 +589,9 @@ class Features:
         if not m:
             return None
         what = m.group("what")
+        sent = self._phone_media(what)
+        if sent is not None:
+            return sent
         if what in ("this", "that", "it", "the selection", "the selected text", "this text"):
             content = self._selected_text()
             if not content:
@@ -607,6 +611,133 @@ class Features:
             content = orig.group(1) if orig else what
         self._phone_or_fail("📎 " + content[:3800])
         return "Sent to your phone."
+
+    # screenshots and files -> phone
+    SCREEN_WORDS = re.compile(r"(a |the )?(screenshot|screen ?shot|screen|picture of (my |the )?screen)"
+                              r"( of (my |the )?(whole |entire |full )?screen)?|my (whole |entire |full )?screen")
+    WINDOW_WORDS = re.compile(r"(a screenshot of )?(this|the|my) (window|app)")
+
+    def _phone_media(self, what):
+        """Send a screenshot or a file. Returns ASYNC, raises Failed, or None if `what` is just text."""
+        if self.WINDOW_WORDS.fullmatch(what) or self.SCREEN_WORDS.fullmatch(what):
+            whole = not self.WINDOW_WORDS.fullmatch(what)
+            self._need_phone()
+            threading.Thread(target=self._send_screenshot, args=(whole,), daemon=True).start()
+            return ASYNC
+        path = None
+        if re.fullmatch(r"(the |my )?(last|latest|newest) (screenshot|screen ?shot)", what):
+            home = Path.home()
+            path = (files.latest(home / "Pictures" / "Screenshots", files.TYPES["image"])
+                    or files.latest(home / "Pictures", files.TYPES["image"], "screenshot"))
+            if not path:
+                raise Failed("No screenshot found in Pictures.")
+        elif re.fullmatch(r"(the |my )?(last|latest|newest) (download|downloaded file|file i downloaded)", what):
+            path = files.latest(Path.home() / "Downloads")
+            if not path:
+                raise Failed("Downloads is empty.")
+        else:
+            m = re.fullmatch(r"(?:the )?files? (?:called |named )?(?P<q>.+)|my (?P<q2>.+)", what)
+            if not m:
+                return None
+            q = m.group("q") or m.group("q2")
+            if m.group("q2") and len(q.split()) > 3:
+                return None                         # "send my address is ... to my phone": that's a message
+            tokens, kind = files.parse_query(q)
+            found = self.files._search(tokens, kind) if (tokens or kind) else []
+            if not found:
+                if m.group("q2") and not kind:
+                    return None                     # not a file: send the words
+                raise Failed(f"Couldn't find a file called \"{q}\".")
+            path = found[0]
+            if path.is_dir():
+                raise Failed(f"{path.name} is a folder. Name a file inside it.")
+        self._need_phone()
+        threading.Thread(target=self._send_file, args=(path,), daemon=True).start()
+        return ASYNC
+
+    def _need_phone(self):
+        if not (self.cfg.get("phone", {}).get("enabled", True) and self.tg_token and self.tg_chat):
+            raise Failed("Set up your phone first: HeyIsland app → Connections.")
+
+    def _send_screenshot(self, whole):
+        self.island("thinking", text="Sending a screenshot to your phone")
+        jpeg = look.screenshot(whole)
+        ok = bool(jpeg) and self.send_phone_file("screenshot.jpg", jpeg, "🖥 Screenshot from your laptop", photo=True)
+        self.sound("done" if ok else "fail")
+        self.island("done" if ok else "fail", text="Screenshot sent to your phone." if ok else "Couldn't send the screenshot.")
+
+    def _send_file(self, path):
+        self.island("thinking", text=f"Sending {path.name} to your phone")
+        try:
+            size = path.stat().st_size
+        except OSError:
+            size = -1
+        if size < 0 or size > 50 * 1024 * 1024:
+            self.sound("fail")
+            self.island("fail", text=f"{path.name} is over 50 MB, too big for Telegram." if size > 0 else "Can't read that file.")
+            return
+        photo = path.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp") and size < 10 * 1024 * 1024
+        ok = self.send_phone_file(path.name, path.read_bytes(), f"📎 {path.name}", photo=photo)
+        self.sound("done" if ok else "fail")
+        self.island("done" if ok else "fail", text=f"Sent {path.name} to your phone." if ok else f"Couldn't send {path.name}.")
+
+    def send_phone_file(self, name, data, caption="", photo=False):
+        if not (self.tg_token and self.tg_chat):
+            return False
+        method, field = ("sendPhoto", "photo") if photo else ("sendDocument", "document")
+        try:
+            r = httpx.post(f"https://api.telegram.org/bot{self.tg_token}/{method}",
+                           data={"chat_id": self.tg_chat, "caption": caption[:1000]},
+                           files={field: (name, data)}, timeout=120)
+            if r.status_code != 200 and photo:          # Telegram refuses some images as photos
+                return self.send_phone_file(name, data, caption, photo=False)
+            return r.status_code == 200
+        except httpx.HTTPError:
+            return False
+
+    # ------------------------------------------------------------------ from the phone (Island Files)
+    def inbox(self, t, raw):
+        if re.fullmatch(r"open (my |the )?(island files|phone files|files from (my )?phone|phone inbox|inbox)( folder)?", t):
+            box = phonelink.inbox(self.cfg)
+            box.mkdir(parents=True, exist_ok=True)
+            run("xdg-open", str(box), wait=False)
+            return "Opening Island Files."
+        if re.fullmatch(r"what did i (get|receive|send) from (my )?phone|(show|read) (me )?(my )?(phone messages|messages "
+                        r"from (my )?phone|island files)|anything (new )?from (my )?phone", t):
+            items = phonelink.recent(6)
+            if not items:
+                return "Nothing from your phone yet."
+            lines = []
+            for it in items:
+                when = it["time"][11:16]
+                lines.append(f"{when}  {it.get('name') or it.get('text', '')}"[:90])
+            self.island("answer", title="From your phone", text="\n".join(lines))
+            return ASYNC
+        m = re.fullmatch(r"(?P<verb>open|show|copy|paste) (the |my )?(last|latest|newest) (?P<what>thing|file|photo|picture|"
+                         r"video|voice note|message|link|text|one) (from|i sent from|from my) (my )?phone", t)
+        if m:
+            kinds = {"photo": {"photo"}, "picture": {"photo"}, "video": {"video"}, "voice note": {"voice"},
+                     "file": {"file", "photo", "video", "voice"}, "message": {"text", "link"}, "text": {"text", "link"},
+                     "link": {"link"}}.get(m.group("what"))
+            item = next((i for i in phonelink.recent(200) if not kinds or i["kind"] in kinds), None)
+            if not item:
+                raise Failed("Nothing like that from your phone yet.")
+            if m.group("verb") in ("copy", "paste") or ("path" not in item and m.group("verb") == "copy"):
+                text = item.get("text") or item.get("path", "")
+                self.clipboard.put(text)
+                if m.group("verb") == "paste":
+                    time.sleep(0.1)
+                    key("ctrl+v")
+                    return "Pasted."
+                return "Copied."
+            if "path" in item:
+                if not Path(item["path"]).exists():
+                    raise Failed(f"{item['name']} was moved or deleted.")
+                run("xdg-open", item["path"], wait=False)
+                return f"Opening {item['name']}."
+            self.island("answer", title="From your phone", text=item.get("text", ""))
+            return ASYNC
+        return None
 
     @staticmethod
     def _browser_url():

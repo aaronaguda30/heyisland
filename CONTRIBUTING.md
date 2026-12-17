@@ -28,6 +28,7 @@ For bigger changes (a new dependency, a new service, a new file), **open an issu
 - Voice must never run arbitrary shell commands. New actions are either fixed commands in code, or listed by the user in `config.toml` (like `[dev.commands]`).
 - Actions that delete, send or pay for something need an explicit phrase. They must never come from a guessed or partial match.
 - Files that are programs or scripts are never opened by voice (their folder opens instead). Git actions never push, and committing stays off unless the user turns on `[git] allow_commit`. Stopping programs (`free port 8080`) only touches the user's own processes.
+- Things received from the phone are only accepted from the user's own chat, are saved and never opened or run, and receiving never uses a bot that another program (like Hermes Agent) reads from.
 
 ### 3. Lightweight
 
@@ -93,6 +94,7 @@ By contributing you agree that your work is released under the [MIT License](LIC
 | `island.py` | The Dynamic Island pop-up (GTK 3, runs with the system Python) |
 | `app.py` | The app window and tray icon; add a page here for new screens |
 | `control.py` | Start/stop/check HeyIsland and read history (standard library only) |
+| `phonelink.py` | Phone → laptop receiver (only your chat, files are saved and never opened) |
 | `connect.py` | Groq and Telegram checks for the Connections page (standard library only, never raises) |
 | `toggle.py` | Super+J (`--toggle`) |
 | `settings_ui.py` | Settings window; built from config.example.toml, so a new option there shows up automatically |
