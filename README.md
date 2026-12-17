@@ -20,26 +20,34 @@
 
 ## What you can say
 
-| Kind | Examples |
-|---|---|
-| Media | "hey, pause", "play", "next", "skip 30 seconds", "volume up", "set volume to 40", "full screen" |
-| Browser | "hey, open YouTube", "open github.com", "scroll down", "new tab", "close this tab", "go back" |
-| YouTube | "hey, play lofi music", "play Arijit Singh songs on YouTube" |
-| Apps | "hey, open terminal", "open calculator", "switch to Firefox", "close Spotify" |
-| Questions | "hey, what's the gold rate", "what's India's score", "who won the last F1 race", "explain black holes" |
-| Selected text | Select text anywhere, then "hey, explain this", "summarize this", "fix the grammar", "make this shorter", "translate this to Spanish", "reply to this", then "paste it" |
-| Routines | "hey, work mode", "movie mode", "normal mode": your own tabs, apps, volume and Do Not Disturb |
-| Dev | "hey, run the tests", "build", "git status", "what changed", "project my-api" (Maven, Gradle, npm detected) |
-| App helper | "hey, is port 8080 free", "what's on port 3000", "which ports are in use", "free port 8080", "start the app", "is my app running", "stop the app", "show the last exception", "explain the last error" |
-| Git helper | "hey, write a commit message", "review my changes", "write a pr description", "which branch", "last commit", "what did i do today" (copied to the clipboard; never pushes) |
-| Reminders | "hey, remind me in 25 minutes to stretch", "remind me at 5:30 pm to call mom", "set a timer for 10 minutes" |
-| Notes | "hey, note: ask about the deadline", "read my notes", "open my notes" |
-| Files | "hey, open my resume", "find my invoice" then "open the second one", "where is my budget spreadsheet", "open the latest download", "open my last screenshot" |
-| Screen | "hey, what's this error on my screen", "explain what's on my screen", "what's on my whole screen" |
-| Web pages | "hey, summarise this page", "what's this article about", "what does this page say about pricing" |
-| Clipboard | "hey, what did i copy", "paste the second one", "copy the third one", "paste the link i copied", "clear my clipboard history" (last 5, memory only) |
-| Laptop → phone | **What you selected:** select photos or files in the file manager and say "hey, send this photo to my phone" (or "these files", "the selected files"); add "saying …" for a caption. **A screenshot:** "send this screenshot to my phone" sends the one you just took (saved or copied), "send a screenshot to my phone" takes a new one, "send this window to my phone". **Any file:** "send my resume to my phone", "send the latest download to my phone". **Messages:** "message my phone I'll be late" sends your words as you said them; "send a message to my phone" opens a box to type it (and attach files). Also "send this to my phone" (selected text or the link) and "send what i copied to my phone" |
-| Phone → laptop | Send your bot text, links, photos, videos, voice notes or files: they're saved in **~/Island Files**, text and links are copied to your clipboard and a pop-up tells you. Then "hey, open island files", "what did i get from my phone", "open the last photo from my phone", "copy the last link from my phone" |
+Every feature, what it needs and what to say. Start with "hey" ("hey island" and "hey jarvis" work too) and use your own words. The app's **Features** page shows the same list, with search.
+
+<!-- features:start -->
+| Feature | Needs | What it does | Say |
+|---|---|---|---|
+| **Music and video** | Works offline | Control whatever is playing, in any app or browser tab. | "hey, …" then "pause", "play", "next", "skip 30 seconds", "volume up", "set volume to 40", "mute", "full screen" |
+| **Browser and YouTube** | Works offline | Open sites, search, move around tabs, play any song or video on YouTube and download videos. | "hey, …" then "open YouTube", "play lofi music", "search for weather in Hyderabad", "scroll down", "new tab", "close this tab", "go back", "download this video" |
+| **Apps and windows** | Works offline | Open, switch to and close apps by name. | "hey, …" then "open terminal", "open calculator", "switch to Firefox", "close Spotify" |
+| **Questions and live answers** | Needs Groq | Ask anything. Live things like scores, prices and news are searched on the web. Exchange rates, weather and the time work without a key. | "hey, …" then "what's the gold rate", "what's India's score", "explain black holes", "what's the dollar rate", "weather in Delhi", "what time is it" |
+| **Selected text** | Needs Groq | Select text anywhere, then explain, summarise, fix, shorten, translate or reply to it. The result is copied, ready to paste. | "hey, …" then "explain this", "summarize this", "fix the grammar", "make this shorter", "translate this to Telugu", "reply to this", "paste it" |
+| **Questions about your screen** | Needs Groq | Ask about the window in front (or the whole screen). It takes a screenshot only when you ask. | "hey, …" then "what's this error on my screen", "explain what's on my screen", "what's on my whole screen" |
+| **Read a web page** | Needs Groq | Summarise the page open in your browser, or ask about it. | "hey, …" then "summarise this page", "what's this article about", "what does this page say about pricing" |
+| **Find and open files** | Works offline | Find files by a word in their name, even misspelled. Searches your usual folders, on this computer only. | "hey, …" then "open my resume", "find my invoice", "open the second one", "where is my budget spreadsheet", "open the latest download", "open my last screenshot" |
+| **Clipboard history** | Works offline | Remembers your last few copies, in memory only (never saved, passwords skipped). | "hey, …" then "what did i copy", "paste the second one", "paste the link i copied", "clear my clipboard history" |
+| **Routines** | Works offline | One phrase runs several steps: open apps and sites, set the volume, pause music. | "hey, …" then "work mode", "start my day", "movie mode", "normal mode" |
+| **Build and test** | Works offline | Run your project's tests and builds in the background and hear a short result. | "hey, …" then "project my-api", "run the tests", "build", "git status", "what changed", "show the output" |
+| **App helper** | Works offline | Check ports, start, stop and restart your app, and find the last error in its log. Explaining the error needs a Groq key. | "hey, …" then "is port 8080 free", "what's on port 3000", "free port 8080", "start the app", "is my app running", "explain the last error" |
+| **Git helper** | Needs Groq | Write commit messages and pull request descriptions, review your changes. It never pushes. | "hey, …" then "write a commit message", "review my changes", "write a pr description", "which branch", "what did i do today" |
+| **Reminders and timers** | Works offline | Reminders pop up on the laptop, and on your phone too if it's set up. | "hey, …" then "remind me in 25 minutes to stretch", "remind me at 5:30 pm to call mom", "set a timer for 10 minutes", "what are my reminders", "cancel all reminders" |
+| **Notes** | Works offline | Quick notes by voice, kept in a file on this computer. | "hey, …" then "note: ask about the deadline", "read my notes", "open my notes", "send my notes to my phone" |
+| **Send to your phone** | Needs phone | Send what you selected (files or text), the screenshot you just took, any file, or a message in your own words. "Send a message to my phone" opens a box to type it. | "hey, …" then "send this photo to my phone", "send these files to my phone", "send this screenshot to my phone", "send my resume to my phone", "message my phone I'll be late", "send a message to my phone", "send this photo to my phone saying look at this", "send the link to my phone" |
+| **Receive from your phone** | Needs phone | Send your HeyIsland bot text, links, photos, videos or files. They're saved in Island Files, text is copied, and you get a pop-up. | "hey, …" then "open island files", "what did i get from my phone", "open the last photo from my phone", "copy the last link from my phone" |
+| **HeyIsland itself** | Works offline | Open settings by voice, or turn HeyIsland off (the tray icon or Super+J turns it back on). | "hey, …" then "open settings", "open git settings", "reload settings", "shut down Jarvis" |
+<!-- features:end -->
+
+**Sending exactly what you mean to your phone:** select photos or files in the file manager and say "hey, send this photo to my phone" (add "saying …" for a caption). "Send this screenshot to my phone" sends the one you just took, saved or copied. "Message my phone I'll be late" sends your words as you said them, and "send a message to my phone" opens a box to type the message and attach files.
+
+**Receiving from your phone:** anything you send your HeyIsland bot is saved in **~/Island Files** (Photos, Videos, Voice, Files and Messages.md), text and links are copied to your clipboard, and a pop-up tells you.
 
 **Sounds:** a tick means it heard you, two rising ticks mean done, and a low tone means it couldn't.
 **Island:** ![Listening](assets/listening.png) shows when it's listening, thinking, done, or answering. Click it to close.
@@ -73,16 +81,23 @@ To open it from a terminal: `/usr/bin/python3 ~/heyisland/app.py &`.
 
 ## The app
 
-![The HeyIsland app](assets/app.png)
+![The HeyIsland app: Home](assets/app.png)
 
 | Page | What's there |
 |---|---|
-| Home | On/off switch, microphone level (with a one-click fix), which keys are connected, things to try, recent commands |
-| Connections | Groq key (test, save, replace with a paid key) and models; step-by-step phone setup with a test message; "Receive from my phone" and the Island Files folder |
+| Home | The on/off switch, a **Get started** list (microphone, AI answers, phone) with a one-click fix for each, things to try, and recent commands |
+| Features | Every feature: what it does, whether it **works offline** or **needs Groq** or **needs the phone**, what to say, and a button to its settings. Search with Ctrl+F |
+| Phone | Sending and receiving status, the last things from your phone (Open or Copy), what to say, and the step-by-step setup |
+| AI answers | Your Groq key (test, save, swap in a paid key), and under **Advanced**, the models |
 | History | What HeyIsland heard and did since it started (speech without "hey" is never logged) |
-| What you can say | Every command, searchable |
 | Settings | Every option as a text field, switch or list |
-| About | Version, privacy summary, links |
+| About | Privacy, keyboard shortcuts, licenses, links |
+
+| Features | Phone |
+|---|---|
+| ![Features page](assets/features.png) | ![Phone page](assets/phone.png) |
+
+**Keyboard:** Alt+1 … Alt+7 open the pages, Ctrl+F searches features, Ctrl+W closes the window, and Tab, the arrow keys and Space reach every button. Switches and fields have names for screen readers. Colours follow your light or dark theme, and every status also has a ✓ or ! so it never relies on colour alone. More in the [app guide](docs/app-guide.md).
 
 Only one copy runs. Closing the window keeps the tray icon; **Quit HeyIsland** in the tray menu stops everything.
 

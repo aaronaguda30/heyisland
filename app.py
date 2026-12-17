@@ -3,12 +3,13 @@
 
     app.py                 open the window (starts the tray icon too)
     app.py --hidden        tray icon only (used at login and whenever HeyIsland starts)
-    app.py --page history  open the window on a page: home, history, commands, settings, about
+    app.py --page phone    open the window on a page: home, features, phone, ai, history, settings, about
     app.py --settings git  open the window on a settings page
 
 Only one copy runs: starting it again just brings the window forward.
 Closing the window keeps the tray icon; "Quit HeyIsland" in the tray menu stops everything.
 """
+import copy
 import re
 import subprocess
 import sys
@@ -23,6 +24,7 @@ gi.require_version("XApp", "1.0")
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, XApp  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import catalog  # noqa: E402
 import connect  # noqa: E402
 import control  # noqa: E402
 import phonelink  # noqa: E402
@@ -33,63 +35,6 @@ APP_ID = "io.github.kalyanram003.HeyIsland"
 ICONS = settings.HERE / "icons"
 REPO = "https://github.com/kalyanram003/heyisland"
 VERSION = "0.2.0"
-
-COMMANDS = [
-    ("Media", ["pause", "play", "next", "skip 30 seconds", "volume up", "set volume to 40", "mute", "full screen"]),
-    ("Browser", ["open YouTube", "open github.com", "scroll down", "new tab", "close this tab", "go back",
-                 "search for weather in Hyderabad", "download this video"]),
-    ("YouTube", ["play lofi music", "play Arijit Singh songs on YouTube"]),
-    ("Apps", ["open terminal", "open calculator", "switch to Firefox", "close Spotify"]),
-    ("Questions", ["what's the gold rate", "what's India's score", "what's the dollar rate", "weather in Delhi",
-                   "explain black holes", "what time is it"]),
-    ("Selected text", ["explain this", "summarize this", "fix the grammar", "make this shorter",
-                       "translate this to Telugu", "reply to this", "paste it"]),
-    ("Screen", ["what's this error on my screen", "explain what's on my screen", "what's on my whole screen"]),
-    ("Web pages", ["summarise this page", "what's this article about", "what does this page say about pricing"]),
-    ("Files", ["open my resume", "find my invoice", "open the second one", "where is my budget spreadsheet",
-               "open the latest download", "open my last screenshot", "open my downloads"]),
-    ("Clipboard", ["what did i copy", "paste the second one", "copy the third one", "paste the link i copied",
-                   "clear my clipboard history"]),
-    ("Routines", ["work mode", "start my day", "movie mode", "normal mode"]),
-    ("Dev", ["project my-api", "run the tests", "build", "git status", "what changed", "show the output"]),
-    ("App helper", ["is port 8080 free", "what's on port 3000", "which ports are in use", "free port 8080",
-                    "start the app", "is my app running", "stop the app", "explain the last error"]),
-    ("Git helper", ["write a commit message", "review my changes", "write a pr description", "which branch",
-                    "last commit", "what did i do today"]),
-    ("Reminders", ["remind me in 25 minutes to stretch", "remind me at 5:30 pm to call mom",
-                   "set a timer for 10 minutes", "what are my reminders", "cancel all reminders"]),
-    ("Notes", ["note: ask about the deadline", "read my notes", "open my notes", "send my notes to my phone"]),
-    ("Laptop → phone", ["send this photo to my phone", "send these files to my phone",
-                        "send this photo to my phone saying look at this", "send this screenshot to my phone",
-                        "send a screenshot to my phone", "send this window to my phone", "send my resume to my phone",
-                        "send the latest download to my phone", "message my phone I'll be late",
-                        "send a message to my phone", "send this to my phone", "send what i copied to my phone"]),
-    ("Phone → laptop", ["open island files", "what did i get from my phone", "open the last photo from my phone",
-                        "copy the last link from my phone", "show the last message from my phone"]),
-    ("HeyIsland", ["open settings", "open git settings", "reload settings", "shut down Jarvis"]),
-]
-PAGES = [("home", "Home", "go-home-symbolic"), ("connections", "Connections", "network-wireless-symbolic"),
-         ("history", "History", "document-open-recent-symbolic"),
-         ("commands", "What you can say", "user-available-symbolic"),
-         ("settings", "Settings", "emblem-system-symbolic"), ("about", "About", "help-about-symbolic")]
-
-CSS = b"""
-.sidebar { background-color: alpha(@theme_fg_color, 0.035); }
-.sidebar row { padding: 9px 14px; border-radius: 8px; margin: 1px 8px; }
-.brand { font-size: 1.25em; font-weight: 800; }
-.muted { opacity: 0.65; }
-.small { font-size: 0.9em; }
-.h1 { font-size: 1.6em; font-weight: 800; }
-.h2 { font-size: 1.1em; font-weight: 700; }
-.card { background-color: alpha(@theme_fg_color, 0.05); border-radius: 14px; padding: 18px; }
-.chip { background-color: alpha(@theme_selected_bg_color, 0.16); border-radius: 999px; padding: 4px 12px; }
-.dot-on { color: #3fdc7f; }
-.dot-off { color: #9aa3ad; }
-.ok { color: #3fb950; }
-.bad { color: #e5534b; }
-.said { font-weight: 700; }
-"""
-
 
 def mic_volume():
     out = subprocess.run(["pactl", "get-source-volume", "@DEFAULT_SOURCE@"], capture_output=True, text=True).stdout
@@ -146,47 +91,135 @@ def page_box(title, subtitle=""):
     return scroll, box
 
 
+PAGES = [("home", "Home", "go-home-symbolic"),
+         ("features", "Features", "view-grid-symbolic"),
+         ("phone", "Phone", "phone-symbolic"),
+         ("ai", "AI answers", "dialog-question-symbolic"),
+         ("history", "History", "document-open-recent-symbolic"),
+         ("settings", "Settings", "emblem-system-symbolic"),
+         ("about", "About", "help-about-symbolic")]
+ALIASES = {"connections": "ai", "groq": "ai", "commands": "features", "help": "about"}
+
+# Status colours with enough contrast on both light and dark themes (picked at start-up).
+COLORS = {"ok": "#1a7f37", "bad": "#cf222e", "off": "#57606a"}
+DARK = {"ok": "#3fb950", "bad": "#ff7b72", "off": "#9aa3ad"}
+
+CSS = """
+.sidebar { background-color: alpha(@theme_fg_color, 0.035); }
+.sidebar row { padding: 9px 14px; border-radius: 8px; margin: 1px 8px; }
+.brand { font-size: 1.25em; font-weight: 800; }
+.muted { opacity: 0.8; }
+.small { font-size: 0.92em; }
+.h1 { font-size: 1.6em; font-weight: 800; }
+.h2 { font-size: 1.12em; font-weight: 700; }
+.card { background-color: alpha(@theme_fg_color, 0.05); border-radius: 14px; padding: 18px; }
+.chip { background-color: alpha(@theme_selected_bg_color, 0.16); border-radius: 999px; padding: 4px 12px; }
+.badge { border-radius: 999px; padding: 2px 10px; font-size: 0.85em; font-weight: 700; }
+.badge-offline { background-color: alpha(OK, 0.18); }
+.badge-groq { background-color: alpha(#8250df, 0.22); }
+.badge-phone { background-color: alpha(#0969da, 0.22); }
+.ok { color: OK; }
+.bad { color: BAD; }
+.said { font-weight: 700; }
+"""
+
+
+def pick_colors():
+    """Darker greens and reds on light themes, lighter ones on dark themes."""
+    found, bg = Gtk.Window().get_style_context().lookup_color("theme_bg_color")
+    if found and 0.299 * bg.red + 0.587 * bg.green + 0.114 * bg.blue < 0.5:     # a dark background
+        COLORS.update(DARK)
+    return CSS.replace("OK", COLORS["ok"]).replace("BAD", COLORS["bad"]).encode()
+
+
+def coloured(ok, text):
+    colour = COLORS["ok"] if ok is True else COLORS["bad"] if ok is False else COLORS["off"]
+    return f"<span foreground='{colour}'>{GLib.markup_escape_text(text)}</span>"
+
+
+def named(widget, name):
+    """The name a screen reader says for a widget that has no visible label of its own."""
+    widget.get_accessible().set_name(name)
+    return widget
+
+
+def button(text, action, primary=False, tip=None):
+    b = Gtk.Button(label=text, halign=Gtk.Align.START)
+    if primary:
+        b.get_style_context().add_class("suggested-action")
+    if tip:
+        b.set_tooltip_text(tip)
+    b.connect("clicked", lambda *_: action())
+    return b
+
+
+def row(*widgets, spacing=8):
+    box = Gtk.Box(spacing=spacing)
+    for w in widgets:
+        box.pack_start(w, isinstance(w, Gtk.Entry), isinstance(w, Gtk.Entry), 0)
+    return box
+
+
+def badge(needs):
+    title, tip = catalog.NEEDS[needs]
+    b = label(title, "badge", f"badge-{needs}", valign=Gtk.Align.CENTER, tooltip_text=tip)
+    return b
+
+
+def expander(title, *children, expanded=False):
+    exp = Gtk.Expander(label=title, expanded=expanded)
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=8)
+    for c in children:
+        box.pack_start(c, False, False, 0)
+    exp.add(box)
+    return exp
+
+
 class Window(Gtk.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title="HeyIsland", default_width=980, default_height=680)
+        super().__init__(application=app, title="HeyIsland", default_width=1000, default_height=700)
         self.app = app
+        self.set_size_request(640, 480)
         self.set_icon_from_file(str(ICONS / "heyisland.svg"))
         self.connect("delete-event", lambda *_: self.hide_on_delete())
+        self.connect("key-press-event", self.on_key)
 
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, hexpand=True, vexpand=True)
         self.stack.add_named(self.home_page(), "home")
-        self.stack.add_named(self.connections_page(), "connections")
+        self.stack.add_named(self.features_page(), "features")
+        self.stack.add_named(self.phone_page(), "phone")
+        self.stack.add_named(self.ai_page(), "ai")
         self.stack.add_named(self.history_page(), "history")
-        self.stack.add_named(self.commands_page(), "commands")
         import settings_ui
         self.settings_panel = settings_ui.SettingsPanel()
         self.stack.add_named(self.settings_panel, "settings")
         self.stack.add_named(self.about_page(), "about")
 
-        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, width_request=220)
+        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, width_request=210)
         side.get_style_context().add_class("sidebar")
         brand = Gtk.Box(spacing=10, margin=16)
         brand.pack_start(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_size(str(ICONS / "heyisland.svg"), 40, 40)),
                          False, False, 0)
         names = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         names.pack_start(label("HeyIsland", "brand"), False, False, 0)
-        self.side_status = label("", "small", "muted")
+        self.side_status = label("", "small")
         names.pack_start(self.side_status, False, False, 0)
         brand.pack_start(names, False, False, 0)
         side.pack_start(brand, False, False, 0)
-        self.nav = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
+        self.nav = named(Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE), "Pages")
         self.nav.get_style_context().add_class("sidebar")
-        for name, title, icon in PAGES:
-            row = Gtk.ListBoxRow()
-            row.page = name
+        for i, (name, title, icon) in enumerate(PAGES, 1):
+            r = Gtk.ListBoxRow(tooltip_text=f"Alt+{i}")
+            r.page = name
             b = Gtk.Box(spacing=10)
             b.pack_start(Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.MENU), False, False, 0)
             b.pack_start(label(title), False, False, 0)
-            row.add(b)
-            self.nav.add(row)
-        self.nav.connect("row-selected", lambda _lb, row: row and self.stack.set_visible_child_name(row.page))
+            r.add(b)
+            named(r, title)
+            self.nav.add(r)
+        self.nav.connect("row-selected", lambda _lb, r: r and self._open(r.page))
         side.pack_start(self.nav, True, True, 0)
-        side.pack_end(label(f"  v{VERSION}", "small", "muted", margin=12), False, False, 0)
+        side.pack_end(label(f"Version {VERSION}", "small", "muted", margin=14), False, False, 0)
 
         body = Gtk.Box()
         body.pack_start(side, False, False, 0)
@@ -196,70 +229,94 @@ class Window(Gtk.ApplicationWindow):
         self.show_page("home")
         self.refresh()
 
+    def _open(self, page):
+        self.stack.set_visible_child_name(page)
+        if page == "phone":
+            self.fill_received()
+        if page == "home":
+            self.refresh()
+
     def show_page(self, name, sub=None):
-        for row in self.nav.get_children():
-            if row.page == name:
-                self.nav.select_row(row)
-        self.stack.set_visible_child_name(name)
+        name = ALIASES.get(name, name)
+        if name not in {p[0] for p in PAGES}:
+            sub, name = name, "settings"            # a settings section, like "git" or "files"
+        for r in self.nav.get_children():
+            if r.page == name:
+                self.nav.select_row(r)
+        self._open(name)
         if name == "settings" and sub:
             self.settings_panel.show_page(sub)
+
+    def on_key(self, _w, ev):
+        ctrl = ev.state & Gdk.ModifierType.CONTROL_MASK
+        alt = ev.state & Gdk.ModifierType.MOD1_MASK
+        if ctrl and ev.keyval in (Gdk.KEY_f, Gdk.KEY_F):
+            self.show_page("features")
+            self.feature_search.grab_focus()
+            return True
+        if ctrl and ev.keyval in (Gdk.KEY_w, Gdk.KEY_W):
+            self.hide()
+            return True
+        if alt and Gdk.KEY_1 <= ev.keyval <= Gdk.KEY_1 + len(PAGES) - 1:
+            self.show_page(PAGES[ev.keyval - Gdk.KEY_1][0])
+            return True
+        return False
 
     # ------------------------------------------------------------------ home
     def home_page(self):
         scroll, box = page_box("Home")
-        setup = Gtk.Button(label="Connect Groq", halign=Gtk.Align.START)
-        setup.get_style_context().add_class("suggested-action")
-        setup.connect("clicked", lambda *_: self.show_page("connections"))
-        self.setup_banner = card(label("Finish setting up", "h2"),
-                                 label("HeyIsland already controls your laptop. Connect a free Groq key so it can also "
-                                       "answer questions, read pages and help with your screen. It takes a minute.",
-                                       wrap=True), setup)
-        self.setup_banner.set_no_show_all(True)
-        box.pack_start(self.setup_banner, False, False, 0)
         self.status_icon = Gtk.Image()
         self.status_title = label("", "h1")
         self.status_text = label("", "muted", wrap=True)
-        self.switch = Gtk.Switch(valign=Gtk.Align.CENTER)
+        self.switch = named(Gtk.Switch(valign=Gtk.Align.CENTER, tooltip_text="Turn HeyIsland on or off (Super+J)"),
+                            "HeyIsland on or off")
         self.switch_handler = self.switch.connect("state-set", self.on_switch)
-        row = Gtk.Box(spacing=16)
-        row.pack_start(self.status_icon, False, False, 0)
+        top = Gtk.Box(spacing=16)
+        top.pack_start(self.status_icon, False, False, 0)
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.CENTER)
         texts.pack_start(self.status_title, False, False, 0)
         texts.pack_start(self.status_text, False, False, 0)
-        row.pack_start(texts, True, True, 0)
-        row.pack_end(self.switch, False, False, 0)
-        box.pack_start(card(row), False, False, 0)
+        top.pack_start(texts, True, True, 0)
+        top.pack_end(self.switch, False, False, 0)
+        box.pack_start(card(top), False, False, 0)
 
-        grid = Gtk.Grid(column_spacing=14, row_spacing=14, column_homogeneous=True)
-        self.mic_text = label("", wrap=True)
-        fix = Gtk.Button(label="Set to 35%", halign=Gtk.Align.START)
-        fix.connect("clicked", lambda *_: (subprocess.run(["pactl", "set-source-volume", "@DEFAULT_SOURCE@", "35%"]),
-                                          self.refresh()))
-        grid.attach(card(label("Microphone", "h2"), self.mic_text,
-                         label("30–40% works best. Louder distorts your voice and the wake word misses it.",
-                               "small", "muted", wrap=True), fix), 0, 0, 1, 1)
-        self.keys_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        manage = Gtk.Button(label="Manage connections", halign=Gtk.Align.START)
-        manage.connect("clicked", lambda *_: self.show_page("connections"))
-        grid.attach(card(label("Connections", "h2"), self.keys_box,
-                         label("Keys stay on this computer and are never shown in full.", "small", "muted", wrap=True),
-                         manage), 1, 0, 1, 1)
-        box.pack_start(grid, False, False, 0)
+        # three things that make HeyIsland work well, each with its fix one click away
+        self.checks = {}
+        rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        for key, title in (("mic", "Microphone"), ("ai", "AI answers (Groq)"), ("phone", "Phone (Telegram)")):
+            mark = label("", "h2", valign=Gtk.Align.START, xalign=0.5, width_chars=2)
+            detail = label("", "muted", "small", wrap=True)
+            action = Gtk.Button(valign=Gtk.Align.CENTER)
+            action.connect("clicked", lambda _b, k=key: self.fix(k))
+            texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            texts.pack_start(label(title, "h2"), False, False, 0)
+            texts.pack_start(detail, False, False, 0)
+            r = Gtk.Box(spacing=12)
+            r.pack_start(mark, False, False, 0)
+            r.pack_start(texts, True, True, 0)
+            r.pack_end(action, False, False, 0)
+            rows.pack_start(r, False, False, 0)
+            self.checks[key] = (mark, detail, action)
+        self.checks_title = label("Get started", "h2")
+        box.pack_start(card(self.checks_title, rows, spacing=12), False, False, 0)
 
         chips = flow()
-        for s in ["hey, open YouTube", "hey, what's the gold rate", "hey, open my resume", "hey, what did i copy",
-                  "hey, what's this error on my screen", "hey, summarise this page", "hey, is port 8080 free",
-                  "hey, write a commit message", "hey, work mode", "hey, remind me in 10 minutes to stretch"]:
-            chips.add(chip(s))
-        more = Gtk.Button(label="Everything you can say", halign=Gtk.Align.START)
-        more.connect("clicked", lambda *_: self.show_page("commands"))
-        box.pack_start(card(label("Try saying", "h2"), chips, more), False, False, 0)
+        for s in catalog.TRY:
+            chips.add(chip(f"hey, {s}"))
+        box.pack_start(card(label("Try saying", "h2"), chips,
+                            button("See all features", lambda: self.show_page("features"))), False, False, 0)
 
         self.recent = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        allh = Gtk.Button(label="All history", halign=Gtk.Align.START)
-        allh.connect("clicked", lambda *_: self.show_page("history"))
-        box.pack_start(card(label("Recent", "h2"), self.recent, allh), False, False, 0)
+        box.pack_start(card(label("Recent", "h2"), self.recent,
+                            button("All history", lambda: self.show_page("history"))), False, False, 0)
         return scroll
+
+    def fix(self, key):
+        if key == "mic":
+            subprocess.run(["pactl", "set-source-volume", "@DEFAULT_SOURCE@", "35%"])
+            self.refresh()
+        else:
+            self.show_page(key)
 
     def on_switch(self, _sw, state):
         if state != control.engine_running():
@@ -268,6 +325,226 @@ class Window(Gtk.ApplicationWindow):
             self.app.loading_until = GLib.get_monotonic_time() + 12_000_000 if state else 0
         GLib.timeout_add(300, self.app.refresh)
         return False
+
+    # ------------------------------------------------------------------ features
+    def features_page(self):
+        scroll, box = page_box("Features", "Everything HeyIsland can do. Start with \"hey\" (\"hey island\" and "
+                                           "\"hey jarvis\" work too), then say one of the examples, in your own words.")
+        self.feature_search = named(Gtk.SearchEntry(placeholder_text="Search features, e.g. phone, port, screenshot  "
+                                                                     "(Ctrl+F)"), "Search features")
+        box.pack_start(self.feature_search, False, False, 0)
+        legend = Gtk.Box(spacing=8)
+        for needs in catalog.NEEDS:
+            legend.pack_start(badge(needs), False, False, 0)
+        legend.pack_start(label("Hover a badge to see what it means.", "small", "muted"), False, False, 0)
+        box.pack_start(legend, False, False, 0)
+        self.no_match = label("No feature matches. Try another word.", "muted")
+        self.no_match.set_no_show_all(True)
+        box.pack_start(self.no_match, False, False, 0)
+        self.feature_cards = {}
+        for f in catalog.FEATURES:
+            head = Gtk.Box(spacing=10)
+            head.pack_start(Gtk.Image.new_from_icon_name(f["icon"], Gtk.IconSize.LARGE_TOOLBAR), False, False, 0)
+            head.pack_start(label(f["name"], "h2"), False, False, 0)
+            head.pack_start(badge(f["needs"]), False, False, 0)
+            examples = flow()
+            for s in f["say"][:3]:
+                examples.add(chip(f"hey, {s}"))
+            parts = [head, label(f["what"], wrap=True), examples]
+            if len(f["say"]) > 3:
+                more = flow()
+                for s in f["say"][3:]:
+                    more.add(chip(f"hey, {s}"))
+                parts.append(expander(f"More examples ({len(f['say']) - 3})", more))
+            if f["setup"]:
+                where = {"phone": "Phone setup", "ai": "AI answers setup"}.get(f["setup"], "Settings")
+                parts.append(button(where, lambda s=f["setup"]: self.show_page(s),
+                                    tip=f"Open the {where.lower()} for {f['name'].lower()}"))
+            c = card(*parts)
+            named(c, f["name"])
+            self.feature_cards[f["id"]] = c
+            box.pack_start(c, False, False, 0)
+
+        def on_search(entry):
+            hits = {f["id"] for f in catalog.search(entry.get_text())}
+            for fid, c in self.feature_cards.items():
+                c.set_visible(fid in hits)
+            self.no_match.set_visible(not hits)
+        self.feature_search.connect("search-changed", on_search)
+        return scroll
+
+    # ------------------------------------------------------------------ phone
+    def phone_page(self):
+        scroll, box = page_box("Phone", "Send things from this laptop to your phone, and receive what you send from "
+                                        "your phone. It uses your own Telegram bot, so messages go only to you.")
+        # ---- status: sending and receiving
+        self.tg_status = label("", wrap=True)
+        self.rx_switch = named(Gtk.Switch(valign=Gtk.Align.CENTER), "Receive from my phone")
+        self.rx_switch.set_active(self.app.cfg().get("phone", {}).get("receive", False))
+        self.rx_switch.connect("notify::active", lambda *_: self.rx_save())
+        self.rx_status = label("", wrap=True)
+        self.rx_folder = named(Gtk.Entry(text=self.app.cfg().get("phone", {}).get("inbox", "~/Island Files"),
+                                         hexpand=True), "Island Files folder")
+        send_head = Gtk.Box(spacing=12)
+        send_head.pack_start(label("Send to your phone", "h2"), True, True, 0)
+        rx_head = Gtk.Box(spacing=12)
+        rx_head.pack_start(label("Receive from your phone", "h2"), True, True, 0)
+        rx_head.pack_end(self.rx_switch, False, False, 0)
+        box.pack_start(card(
+            send_head, self.tg_status,
+            label("Select files or text, then say \"hey, send this to my phone\". Or \"hey, send a message to my "
+                  "phone\" to type one.", "muted", "small", wrap=True),
+            Gtk.Separator(margin_top=6, margin_bottom=6),
+            rx_head, self.rx_status,
+            label("Send your bot text, links, photos, videos, voice notes or files. They're saved in this folder "
+                  "(Photos, Videos, Voice, Files and Messages.md), text is copied and you get a pop-up. Only your own "
+                  "chat is accepted. Works while the microphone is off.", "muted", "small", wrap=True),
+            row(self.rx_folder, button("Save folder", self.rx_save), button("Open folder", self.app.open_inbox)),
+            spacing=8), False, False, 0)
+
+        # ---- recently received
+        self.received_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        box.pack_start(card(label("From your phone, recently", "h2"), self.received_box), False, False, 0)
+
+        # ---- what to say
+        chips = flow()
+        for fid in ("tophone", "fromphone"):
+            f = next(x for x in catalog.FEATURES if x["id"] == fid)
+            for s in f["say"][:4]:
+                chips.add(chip(f"hey, {s}"))
+        box.pack_start(card(label("What you can say", "h2"), chips,
+                            button("All features", lambda: self.show_page("features"))), False, False, 0)
+
+        # ---- set up (folded away once it works)
+        self.tg_token = named(secret_entry("123456789:AA...   (leave empty to keep the current token)"), "Bot token")
+        self.tg_chat = named(Gtk.Entry(placeholder_text="your chat id, e.g. 123456789"), "Chat id")
+        self.tg_result = label("", "small", wrap=True)
+        self.tg_bot_name = ""
+        self.open_bot = Gtk.Button(label="Open your bot", sensitive=False)
+        self.open_bot.connect("clicked", lambda *_: Gtk.show_uri_on_window(self, f"https://t.me/{self.tg_bot_name}",
+                                                                         Gdk.CURRENT_TIME))
+
+        def step(n, text, *widgets):
+            b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=4)
+            b.pack_start(label(f"{n}.  {text}", wrap=True), False, False, 0)
+            if widgets:
+                r = row(*widgets)
+                r.set_margin_start(22)
+                b.pack_start(r, False, False, 0)
+            return b
+
+        self.setup_steps = expander(
+            "Set up your phone",
+            step(1, "In Telegram, open @BotFather, send /newbot, and pick a name and a username ending in \"bot\". "
+                    "It replies with a token. Do this on the laptop (web.telegram.org) so you can paste it here.",
+                 link_button("Open @BotFather", "https://t.me/BotFather")),
+            step(2, "Paste the token and check it.", self.tg_token, button("Check token", self.tg_check)),
+            step(3, "Open your bot, press Start or send it \"hi\", then find your chat.", self.open_bot,
+                 button("Find my chat", self.tg_find)),
+            step(4, "Your chat id (found for you, or type it: @userinfobot on Telegram shows it).", self.tg_chat),
+            step(5, "Send a test message, then save.", button("Send a test message", self.tg_test)),
+            row(button("Save", self.tg_save, primary=True), button("Remove saved phone", lambda: self.tg_save(remove=True))),
+            self.tg_result)
+        box.pack_start(card(self.setup_steps), False, False, 0)
+        return scroll
+
+    def fill_received(self):
+        for c in self.received_box.get_children():
+            c.destroy()
+        items = phonelink.recent(6)
+        if not items:
+            self.received_box.pack_start(label("Nothing yet. Send your bot a photo or a message to try it.", "muted"),
+                                         False, False, 0)
+        icons = {"photo": "image-x-generic-symbolic", "video": "video-x-generic-symbolic",
+                 "voice": "audio-x-generic-symbolic", "file": "text-x-generic-symbolic",
+                 "link": "web-browser-symbolic", "text": "mail-unread-symbolic"}
+        for it in items:
+            r = Gtk.Box(spacing=12)
+            r.pack_start(label(it["time"][11:16], "muted", "small"), False, False, 0)
+            r.pack_start(Gtk.Image.new_from_icon_name(icons.get(it["kind"], "text-x-generic-symbolic"),
+                                                      Gtk.IconSize.MENU), False, False, 0)
+            text = it.get("name") or it.get("text", "")
+            r.pack_start(label(text[:90] + ("…" if len(text) > 90 else ""), ellipsize=3), True, True, 0)
+            if it.get("path"):
+                r.pack_end(button("Open", lambda p=it["path"]: subprocess.Popen(["xdg-open", p])), False, False, 0)
+            else:
+                r.pack_end(button("Copy", lambda t=text: self.app.copy_text(t)), False, False, 0)
+            self.received_box.pack_start(r, False, False, 0)
+        self.received_box.show_all()
+
+    # ------------------------------------------------------------------ AI answers (Groq)
+    def ai_page(self):
+        scroll, box = page_box("AI answers", "Questions, web search, screen and page questions, selected-text actions "
+                                             "and the git helper use Groq. Everything else works without it.")
+        self.groq_status = label("", wrap=True)
+        self.groq_entry = named(secret_entry("gsk_...   (leave empty to keep the current key)"), "Groq API key")
+        self.groq_result = label("", "small", wrap=True)
+        box.pack_start(card(
+            label("Groq key", "h2"),
+            label("The free plan is enough for daily use. With a paid plan, paste that key here and choose bigger "
+                  "models below. Keys are saved only on this computer and only sent to Groq.", "muted", wrap=True),
+            self.groq_status, self.groq_entry,
+            row(button("Test", self.groq_test, tip="Check the key and list its models"),
+                button("Save key", self.groq_save, primary=True),
+                button("Remove saved key", lambda: self.groq_save(remove=True)),
+                link_button("Get a free key", "https://console.groq.com/keys")),
+            self.groq_result), False, False, 0)
+
+        self.model_boxes = {}
+        grid = Gtk.Grid(column_spacing=14, row_spacing=6)
+        rows = [("answers", "Answers", "Normal questions and selected-text actions"),
+                ("answers_backup", "Answers backup", "Used if the first model fails or hits its limit"),
+                ("web_search", "Web search", "Live questions. Needs Groq's browser search: the gpt-oss models"),
+                ("web_search_backup", "Web search backup", ""),
+                ("vision", "Screen", "\"What's on my screen\". Needs a model that reads images")]
+        for r, (k, title, note) in enumerate(rows):
+            combo = Gtk.ComboBoxText.new_with_entry()
+            combo.set_hexpand(True)
+            named(combo, f"{title} model")
+            self.model_boxes[k] = combo
+            lab = label(title, xalign=1)
+            lab.set_mnemonic_widget(combo)
+            grid.attach(lab, 0, r * 2, 1, 1)
+            grid.attach(combo, 1, r * 2, 1, 1)
+            if note:
+                grid.attach(label(note, "small", "muted"), 1, r * 2 + 1, 1, 1)
+        self.models_result = label("", "small", wrap=True)
+        box.pack_start(card(expander(
+            "Advanced: choose models",
+            label("Press Test above to list every model your key can use.", "muted", wrap=True), grid,
+            row(button("Save models", self.models_save, primary=True),
+                button("Free-plan defaults", lambda: self.models_fill(defaults=True)),
+                link_button("All Groq models", "https://console.groq.com/docs/models")),
+            self.models_result)), False, False, 0)
+        self.models_fill()
+        self.connections_refresh()
+        return scroll
+
+    def connections_refresh(self):
+        cfg = self.app.cfg()
+        rx = self.app.receiver
+        state = {"receiving": True, "off": None}.get(rx.state, False)
+        self.rx_status.set_markup(coloured(state, ("● " if state else "✗ " if state is False else "○ ") + rx.text))
+        for name, lab in (("GROQ_API_KEY", self.groq_status), ("TELEGRAM_BOT_TOKEN", self.tg_status)):
+            value, src = settings.secret(name, cfg), settings.secret_source(name, cfg)
+            if value:
+                where = {"environment": "an environment variable", "secrets.env": "secrets.env"}.get(src, src)
+                extra = ""
+                if name == "TELEGRAM_BOT_TOKEN":
+                    chat = settings.secret("TELEGRAM_CHAT_ID", cfg) or settings.secret("TELEGRAM_HOME_CHANNEL", cfg)
+                    extra = "  ·  chat set" if chat else "  ·  no chat id yet"
+                what = "bot token" if name == "TELEGRAM_BOT_TOKEN" else "key"
+                lab.set_markup(coloured(True, "✓ Connected") + f"  ·  {what} …{GLib.markup_escape_text(value[-4:])} "
+                               f"from {GLib.markup_escape_text(str(where))}{extra}")
+            else:
+                lab.set_markup(coloured(False, "✗ Not set up yet"))
+        phone_ok = bool(settings.secret("TELEGRAM_BOT_TOKEN", cfg) and
+                        (settings.secret("TELEGRAM_CHAT_ID", cfg) or settings.secret("TELEGRAM_HOME_CHANNEL", cfg)))
+        self.setup_steps.set_label("Change the bot or set it up again" if phone_ok else "Set up your phone (5 steps)")
+        if not phone_ok:
+            self.setup_steps.set_expanded(True)
+        if not self.tg_chat.get_text():
+            self.tg_chat.set_text(settings.secret("TELEGRAM_CHAT_ID", cfg) or settings.secret("TELEGRAM_HOME_CHANNEL", cfg) or "")
 
     # ------------------------------------------------------------------ history
     def history_page(self):
@@ -311,195 +588,12 @@ class Window(Gtk.ApplicationWindow):
                                False, False, 0)
             box.show_all()
 
-    # ------------------------------------------------------------------ commands
-    def commands_page(self):
-        scroll, box = page_box("What you can say", "Start with \"hey\". \"Hey Jarvis\" and \"Hey Island\" work too.")
-        search = Gtk.SearchEntry(placeholder_text="Search, e.g. port, clipboard, screen")
-        box.pack_start(search, False, False, 0)
-        groups = []
-        for title, examples in COMMANDS:
-            fb = flow()
-            chips = []
-            for e in examples:
-                c_ = chip(f"hey, {e}")
-                fb.add(c_)
-                chips.append((e, c_.get_parent()))
-            c = card(label(title, "h2"), fb)
-            box.pack_start(c, False, False, 0)
-            groups.append((title, chips, c))
-
-        def on_search(entry):
-            q = entry.get_text().lower().strip()
-            for title, chips, c in groups:
-                hit = False
-                for e, child in chips:
-                    show = not q or q in e.lower() or q in title.lower()
-                    child.set_visible(show)
-                    hit |= show
-                c.set_visible(hit)
-        search.connect("search-changed", on_search)
-        return scroll
-
-    # ------------------------------------------------------------------ connections
-    def connections_page(self):
-        scroll, box = page_box("Connections", "Keys are saved only on this computer, in ~/.config/heyisland/secrets.env "
-                                              "(private to you), and are only sent to the service they belong to.")
-
-        # ---- Groq
-        self.groq_status = label("", wrap=True)
-        self.groq_entry = secret_entry("gsk_...   (leave empty to keep the current key)")
-        self.groq_result = label("", "small", wrap=True)
-        get = link_button("Get a free key", "https://console.groq.com/keys")
-        test = Gtk.Button(label="Test")
-        test.connect("clicked", lambda *_: self.groq_test())
-        save = Gtk.Button(label="Save key")
-        save.get_style_context().add_class("suggested-action")
-        save.connect("clicked", lambda *_: self.groq_save())
-        remove = Gtk.Button(label="Remove saved key")
-        remove.connect("clicked", lambda *_: self.groq_save(remove=True))
-        row = Gtk.Box(spacing=8)
-        for b in (test, save, remove, get):
-            row.pack_start(b, False, False, 0)
-        box.pack_start(card(
-            label("Groq", "h2"),
-            label("Answers questions, searches the web for live scores and prices, reads your screen and pages, and "
-                  "writes commit messages. The free plan is enough for daily use; with a paid plan, pick bigger "
-                  "models below.", "muted", wrap=True),
-            self.groq_status, self.groq_entry, row, self.groq_result), False, False, 0)
-
-        # ---- models
-        self.model_boxes = {}
-        grid = Gtk.Grid(column_spacing=14, row_spacing=6)
-        rows = [("answers", "Answers", "Normal questions and selected-text actions"),
-                ("answers_backup", "Answers backup", "Used if the first model fails or hits its limit"),
-                ("web_search", "Web search", "Live questions. Needs Groq's browser search: the gpt-oss models"),
-                ("web_search_backup", "Web search backup", ""),
-                ("vision", "Screen", "\"What's on my screen\". Needs a model that reads images")]
-        for r, (k, title, note) in enumerate(rows):
-            combo = Gtk.ComboBoxText.new_with_entry()
-            combo.set_hexpand(True)
-            self.model_boxes[k] = combo
-            grid.attach(label(title, xalign=1), 0, r * 2, 1, 1)
-            grid.attach(combo, 1, r * 2, 1, 1)
-            if note:
-                grid.attach(label(note, "small", "muted"), 1, r * 2 + 1, 1, 1)
-        self.models_result = label("", "small", wrap=True)
-        msave = Gtk.Button(label="Save models")
-        msave.get_style_context().add_class("suggested-action")
-        msave.connect("clicked", lambda *_: self.models_save())
-        mreset = Gtk.Button(label="Free-plan defaults")
-        mreset.connect("clicked", lambda *_: self.models_fill(defaults=True))
-        mrow = Gtk.Box(spacing=8)
-        for b in (msave, mreset, link_button("All Groq models", "https://console.groq.com/docs/models")):
-            mrow.pack_start(b, False, False, 0)
-        box.pack_start(card(label("Models", "h2"),
-                            label("Press Test above to list every model your key can use.", "muted", wrap=True),
-                            grid, mrow, self.models_result), False, False, 0)
-        self.models_fill()
-
-        # ---- phone
-        self.tg_status = label("", wrap=True)
-        self.tg_token = secret_entry("123456789:AA...   (leave empty to keep the current token)")
-        self.tg_chat = Gtk.Entry(placeholder_text="your chat id, e.g. 123456789")
-        self.tg_result = label("", "small", wrap=True)
-        self.tg_bot_name = ""
-        check = Gtk.Button(label="Check token")
-        check.connect("clicked", lambda *_: self.tg_check())
-        self.open_bot = Gtk.Button(label="Open your bot", sensitive=False)
-        self.open_bot.connect("clicked", lambda *_: Gtk.show_uri_on_window(self, f"https://t.me/{self.tg_bot_name}",
-                                                                         Gdk.CURRENT_TIME))
-        find = Gtk.Button(label="Find my chat")
-        find.connect("clicked", lambda *_: self.tg_find())
-        send = Gtk.Button(label="Send a test message")
-        send.connect("clicked", lambda *_: self.tg_test())
-        tsave = Gtk.Button(label="Save")
-        tsave.get_style_context().add_class("suggested-action")
-        tsave.connect("clicked", lambda *_: self.tg_save())
-        tremove = Gtk.Button(label="Remove saved phone")
-        tremove.connect("clicked", lambda *_: self.tg_save(remove=True))
-
-        def step(n, text, *widgets):
-            b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=6)
-            b.pack_start(label(f"{n}.  {text}", wrap=True), False, False, 0)
-            r = Gtk.Box(spacing=8, margin_start=22)
-            for w in widgets:
-                r.pack_start(w, isinstance(w, Gtk.Entry), isinstance(w, Gtk.Entry), 0)
-            if widgets:
-                b.pack_start(r, False, False, 0)
-            return b
-
-        end = Gtk.Box(spacing=8, margin_top=8)
-        for b in (tsave, tremove):
-            end.pack_start(b, False, False, 0)
-        box.pack_start(card(
-            label("Phone (Telegram)", "h2"),
-            label("For \"hey, send this to my phone\", reminders and long builds. Free; you make your own bot, so "
-                  "messages go only to you.", "muted", wrap=True),
-            self.tg_status,
-            step(1, "Open @BotFather in Telegram, send /newbot, and pick a name and a username ending in \"bot\". "
-                    "It replies with a token.", link_button("Open @BotFather", "https://t.me/BotFather")),
-            step(2, "Paste the token here and check it.", self.tg_token, check),
-            step(3, "Open your bot, press Start or send it \"hi\", then find your chat.", self.open_bot, find),
-            step(4, "Your chat id (found automatically, or type it: @userinfobot on Telegram shows it).", self.tg_chat),
-            step(5, "Send a test message, then save.", send),
-            end, self.tg_result), False, False, 0)
-
-        # ---- receiving
-        self.rx_switch = Gtk.Switch(valign=Gtk.Align.CENTER)
-        self.rx_switch.set_active(self.app.cfg().get("phone", {}).get("receive", False))
-        self.rx_switch.connect("notify::active", lambda *_: self.rx_save())
-        self.rx_status = label("", wrap=True)
-        self.rx_folder = Gtk.Entry(text=self.app.cfg().get("phone", {}).get("inbox", "~/Island Files"), hexpand=True)
-        fsave = Gtk.Button(label="Save folder")
-        fsave.connect("clicked", lambda *_: self.rx_save())
-        fopen = Gtk.Button(label="Open folder")
-        fopen.connect("clicked", lambda *_: self.app.open_inbox())
-        head = Gtk.Box(spacing=12)
-        head.pack_start(label("Receive from my phone", "h2"), True, True, 0)
-        head.pack_end(self.rx_switch, False, False, 0)
-        frow = Gtk.Box(spacing=8)
-        frow.pack_start(self.rx_folder, True, True, 0)
-        frow.pack_start(fsave, False, False, 0)
-        frow.pack_start(fopen, False, False, 0)
-        box.pack_start(card(
-            head,
-            label("Send your bot text, links, photos, videos, voice notes or files from your phone. They're saved in "
-                  "this folder (Photos, Videos, Voice, Files and Messages.md), text and links are copied to your "
-                  "clipboard, and you get a pop-up. Only messages from your own chat are accepted. Works even when "
-                  "the microphone is off.", "muted", wrap=True),
-            self.rx_status, frow,
-            label("Needs a bot that only HeyIsland uses: Telegram lets one program receive per bot, so a bot shared "
-                  "with another app (like an AI agent) is refused.", "small", "muted", wrap=True)), False, False, 0)
-        self.connections_refresh()
-        return scroll
-
-    def connections_refresh(self):
-        cfg = self.app.cfg()
-        if hasattr(self, "rx_status"):
-            rx = self.app.receiver
-            colour = {"receiving": "#3fb950", "off": "#9aa3ad"}.get(rx.state, "#e5534b")
-            self.rx_status.set_markup(f"<span foreground='{colour}'>● {GLib.markup_escape_text(rx.text)}</span>")
-        for name, lab in (("GROQ_API_KEY", self.groq_status), ("TELEGRAM_BOT_TOKEN", self.tg_status)):
-            value, src = settings.secret(name, cfg), settings.secret_source(name, cfg)
-            if value:
-                where = {"environment": "an environment variable", "secrets.env": "secrets.env"}.get(src, src)
-                extra = ""
-                if name == "TELEGRAM_BOT_TOKEN":
-                    chat = settings.secret("TELEGRAM_CHAT_ID", cfg) or settings.secret("TELEGRAM_HOME_CHANNEL", cfg)
-                    extra = "  ·  chat set" if chat else "  ·  no chat id yet"
-                lab.set_markup(f"<span foreground='#3fb950'>✓ Connected</span>  ·  key …{GLib.markup_escape_text(value[-4:])} "
-                               f"from {GLib.markup_escape_text(str(where))}{extra}")
-            else:
-                lab.set_markup("<span foreground='#e5534b'>✗ Not set up yet</span>")
-        if not self.tg_chat.get_text():
-            self.tg_chat.set_text(settings.secret("TELEGRAM_CHAT_ID", cfg) or settings.secret("TELEGRAM_HOME_CHANNEL", cfg) or "")
-
     def _key(self, entry, name):
         return entry.get_text().strip() or settings.secret(name, self.app.cfg()) or ""
 
     @staticmethod
     def _say(lab, ok, text):
-        lab.set_markup(f"<span foreground='{'#3fb950' if ok else '#e5534b'}'>{GLib.markup_escape_text(text)}</span>")
+        lab.set_markup(coloured(bool(ok), text))
 
     def _bg(self, lab, fn, args, done=None):
         lab.set_text("Checking…")
@@ -651,18 +745,27 @@ class Window(Gtk.ApplicationWindow):
         box.pack_start(head, False, False, 0)
         privacy = ("Your voice never leaves this computer: listening and speech-to-text run here, and anything you say "
                    "without \"hey\" is dropped. Questions go to Groq. Your screen, the open page, a git diff or selected "
-                   "text are sent only when you ask about them. Clipboard history and file searches stay in memory.")
+                   "text are sent only when you ask about them. Things for your phone go through your own Telegram bot. "
+                   "Clipboard history and file searches stay in memory.")
         box.pack_start(card(label("Privacy", "h2"), label(privacy, wrap=True)), False, False, 0)
-        btns = Gtk.Box(spacing=8)
-        for text, act in (("GitHub", lambda *_: Gtk.show_uri_on_window(self, REPO, Gdk.CURRENT_TIME)),
-                          ("Report a bug", lambda *_: Gtk.show_uri_on_window(self, REPO + "/issues/new/choose", Gdk.CURRENT_TIME)),
-                          ("Open the settings folder", lambda *_: subprocess.Popen(["xdg-open", str(settings.CONF_DIR)])),
-                          ("Open the log", lambda *_: subprocess.Popen(["xdg-open", str(settings.LOG)]))):
-            b = Gtk.Button(label=text)
-            b.connect("clicked", act)
-            btns.pack_start(b, False, False, 0)
-        box.pack_start(btns, False, False, 0)
-        box.pack_start(label("Shortcut: Super+J turns HeyIsland on or off from anywhere.", "muted"), False, False, 0)
+        keys = Gtk.Grid(column_spacing=24, row_spacing=6)
+        for r, (k, what) in enumerate((("Super+J", "Turn HeyIsland on or off, from anywhere"),
+                                       ("Alt+1 … Alt+7", "Go to a page of this window"),
+                                       ("Ctrl+F", "Search features"),
+                                       ("Ctrl+W", "Close this window (HeyIsland keeps running)"),
+                                       ("Tab, arrows, Space", "Move around and press buttons without a mouse"))):
+            keys.attach(label(k, "said"), 0, r, 1, 1)
+            keys.attach(label(what, "muted"), 1, r, 1, 1)
+        box.pack_start(card(label("Keyboard", "h2"), keys), False, False, 0)
+        box.pack_start(card(label("Licenses", "h2"), label(
+            "HeyIsland is MIT licensed. The speech models are downloaded when you install it and keep their own "
+            "licenses. The wake word model (openWakeWord's \"hey jarvis\") is CC BY-NC-SA 4.0: free for personal "
+            "use, not for commercial use.", "muted", wrap=True)), False, False, 0)
+        box.pack_start(row(
+            button("GitHub", lambda: Gtk.show_uri_on_window(self, REPO, Gdk.CURRENT_TIME)),
+            button("Report a bug", lambda: Gtk.show_uri_on_window(self, REPO + "/issues/new/choose", Gdk.CURRENT_TIME)),
+            button("Open the settings folder", lambda: subprocess.Popen(["xdg-open", str(settings.CONF_DIR)])),
+            button("Open the log", lambda: subprocess.Popen(["xdg-open", str(settings.LOG)]))), False, False, 0)
         return scroll
 
     # ------------------------------------------------------------------ refresh
@@ -673,39 +776,45 @@ class Window(Gtk.ApplicationWindow):
         texts = {"on": "Say \"hey, …\". Super+J or the switch turns it off.",
                  "starting": "Loading the speech models, a few seconds.",
                  "off": "The microphone is closed and its memory is freed. Turn it on with the switch or Super+J."}
-        has_groq = bool(settings.secret("GROQ_API_KEY", self.app.cfg()))
-        self.setup_banner.set_visible(not has_groq)
-        if not has_groq:
-            self.setup_banner.show_all()
         self.status_title.set_text(titles[state])
         self.status_text.set_text(texts[state])
         icon = "heyisland.svg" if on else "heyisland-off.svg"
         self.status_icon.set_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_size(str(ICONS / icon), 64, 64))
-        self.side_status.set_markup(f"<span foreground='{'#3fdc7f' if on else '#9aa3ad'}'>●</span> {titles[state]}")
+        self.side_status.set_markup(coloured(True if on else None, "●") + f" {titles[state]}")
         self.switch.handler_block(self.switch_handler)
         self.switch.set_active(on)
         self.switch.set_state(on)
         self.switch.handler_unblock(self.switch_handler)
 
-        if self.stack.get_visible_child_name() == "home":         # pactl only when the mic card is visible
+        if self.stack.get_visible_child_name() == "home":          # pactl only when Home is showing
+            cfg = self.app.cfg()
             vol = mic_volume()
-            if vol is None:
-                self.mic_text.set_text("No microphone found.")
-            else:
-                good = 25 <= vol <= 50
-                self.mic_text.set_markup(f"Input level <b>{vol}%</b>  <span foreground='{'#3fb950' if good else '#e5534b'}'>"
-                                         f"{'good' if good else 'too loud' if vol > 50 else 'too quiet'}</span>")
-        cfg = self.app.cfg()
-        keys = [("Groq (answers)", bool(settings.secret("GROQ_API_KEY", cfg))),
-                ("Telegram (phone)", bool(settings.secret("TELEGRAM_BOT_TOKEN", cfg)))]
-        if keys != getattr(self, "_keys", None):
-            self._keys = keys
-            for c in self.keys_box.get_children():
-                c.destroy()
-        for name, ok in (keys if not self.keys_box.get_children() else []):
-            self.keys_box.pack_start(label(f"{'✓' if ok else '✗'}  {name}" + ("" if ok else ": no key"),
-                                           "ok" if ok else "bad"), False, False, 0)
-        self.keys_box.show_all()
+            good = vol is not None and 25 <= vol <= 50
+            mic = ("No microphone found. Plug one in or pick it in Sound settings." if vol is None else
+                   f"Input level {vol}%: good." if good else
+                   f"Input level {vol}%: too {'loud' if vol > 50 else 'quiet'}. 30–40% works best.")
+            has_ai = bool(settings.secret("GROQ_API_KEY", cfg))
+            has_phone = bool(settings.secret("TELEGRAM_BOT_TOKEN", cfg))
+            states = {
+                "mic": (good, mic, "Set to 35%", vol is not None and not good),
+                "ai": (has_ai, "Connected. Questions, search, screen and pages work." if has_ai else
+                       "Optional. Connect a free key to ask questions and read your screen and pages.",
+                       "Manage" if has_ai else "Set up", True),
+                "phone": (has_phone, "Connected. Send things to your phone and receive from it." if has_phone else
+                          "Optional. Send photos, files and messages to your phone.",
+                          "Manage" if has_phone else "Set up", True),
+            }
+            for key, (ok, text, action, show) in states.items():
+                mark, detail, btn = self.checks[key]
+                mark.set_markup(coloured(ok, "✓" if ok else "!"))
+                named(mark, "Done" if ok else "Needs attention")
+                detail.set_text(text)
+                btn.set_label(action)
+                btn.set_visible(show)
+                btn.get_style_context().remove_class("suggested-action")
+                if not ok and key != "phone":
+                    btn.get_style_context().add_class("suggested-action")
+            self.checks_title.set_text("All set" if all(s[0] for s in states.values()) else "Get started")
         try:
             st = settings.LOG.stat()
             stamp = (st.st_mtime_ns, st.st_size)
@@ -750,13 +859,13 @@ class HeyIslandApp(Gtk.Application):
                 cls._cfg_cache = (stamp, settings.load_config())
             except Exception:
                 return {}
-        return cls._cfg_cache[1]
+        return copy.deepcopy(cls._cfg_cache[1])         # callers may change it before saving
 
     # ------------------------------------------------------------------ lifecycle
     def do_startup(self):
         Gtk.Application.do_startup(self)
         css = Gtk.CssProvider()
-        css.load_from_data(CSS)
+        css.load_from_data(pick_colors())
         Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.hold()                                  # keep running with only the tray icon
         self.make_tray()
@@ -772,7 +881,7 @@ class HeyIslandApp(Gtk.Application):
         if not welcomed.exists() and not settings.secret("GROQ_API_KEY", self.cfg()):
             welcomed.parent.mkdir(parents=True, exist_ok=True)
             welcomed.touch()                         # first run without keys: show the setup once
-            self.show_window("connections")
+            self.show_window("home")                  # the Get started list is on Home
             return 0
         if "--hidden" in args:
             self.refresh()
@@ -791,7 +900,7 @@ class HeyIslandApp(Gtk.Application):
         if not self.window:
             self.window = Window(self)
             self.window.show_all()
-        self.window.show_page(page if page in dict((p[0], 1) for p in PAGES) else "home", sub)
+        self.window.show_page(page, sub)
         self.window.present()
         self.window.refresh()
 
@@ -804,10 +913,12 @@ class HeyIslandApp(Gtk.Application):
         self.toggle_item = Gtk.MenuItem(label="Turn HeyIsland off")
         self.toggle_item.connect("activate", lambda *_: self.toggle())
         items = [("Open HeyIsland", lambda *_: self.show_window("home")), None,
-                 (self.toggle_item, None),
-                 ("Settings", lambda *_: self.show_window("settings")),
+                 (self.toggle_item, None), None,
+                 ("Features", lambda *_: self.show_window("features")),
+                 ("Phone", lambda *_: self.show_window("phone")),
+                 ("Island Files", lambda *_: self.open_inbox()),
                  ("History", lambda *_: self.show_window("history")),
-                 ("Island Files", lambda *_: self.open_inbox()), None,
+                 ("Settings", lambda *_: self.show_window("settings")), None,
                  ("Quit HeyIsland", lambda *_: self.quit_all())]
         for it in items:
             if it is None:
@@ -866,6 +977,8 @@ class HeyIslandApp(Gtk.Application):
         subprocess.Popen(["xdg-open", str(box)])
 
     def on_received(self, item):
+        if self.window:
+            self.window.fill_received()
         what = {"photo": "Photo", "video": "Video", "voice": "Voice note", "file": "File", "link": "Link",
                 "text": "Message"}.get(item["kind"], "Something")
         body = item.get("name") or item.get("text", "")
