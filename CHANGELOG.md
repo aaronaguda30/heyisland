@@ -7,12 +7,19 @@ What changed in each version of HeyIsland. Newest first. Versions follow [Semant
 ### Added
 - Send exactly what you mean to your phone: files selected in the file manager, the screenshot you just took, a message in your own words, or a typing box with attachments.
 - Phone → laptop: anything you send your HeyIsland bot is saved in `~/Island Files`.
-- Connections page: set up Groq (free or paid key, choose models) and the phone step by step.
-- Features page in the app, with what each feature does, what it needs and what to say.
+- A redesigned app: Home with a Get started list, a Features page (what each feature does, what it needs, what to say, search), a Phone page (status, recent things from your phone, step-by-step setup) and an AI answers page (Groq key, models under Advanced).
+- Keyboard shortcuts (Alt+1…7, Ctrl+F, Ctrl+W), names for screen readers, and colours with good contrast on light and dark themes.
+- `catalog.py`: one list of features for the app and the README; `tools/screenshots.py` renders the app with fake data.
+- The app guide: `docs/app-guide.md`.
 
 ### Fixed
 - Copying an image no longer stops the clipboard history.
 - The app now says when a phone bot wasn't saved yet.
+
+### Faster
+- The island's animation timer runs only while the island is on screen.
+- The app reads settings and the log again only when they change.
+- Files sent to the phone are streamed, not read into memory.
 
 ### Security and privacy
 - A test fails if anything shaped like an API key or bot token is committed.

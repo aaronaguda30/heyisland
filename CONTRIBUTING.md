@@ -46,6 +46,29 @@ For bigger changes (a new dependency, a new service, a new file), **open an issu
 
 - `python -m pytest` must pass. Tests may not touch the microphone, the desktop, the network or the user's real settings; `tests/conftest.py` shows how to fake them.
 - New logic (a phrase, a parser, a summary) needs a test.
+- `tests/test_no_secrets.py` fails if anything shaped like an API key or bot token is committed. Never use real keys in tests or examples.
+
+### 6. The app is for everyone
+
+The app window follows the [design rules in the app guide](docs/app-guide.md#design-rules-for-contributors): one page, one job; say what a feature does and what it needs; the fix one click away; advanced things fold away; plain words; never colour or an icon alone (give icon-only controls a name with `named()`); keys never shown in full.
+
+Check a UI change on a dark and a light theme, with large text and a narrow window, using fake data:
+
+```sh
+/usr/bin/python3 tools/screenshots.py /tmp/shots
+GTK_THEME=Adwaita /usr/bin/python3 tools/screenshots.py /tmp/light
+GDK_DPI_SCALE=1.5 /usr/bin/python3 tools/screenshots.py /tmp/big --size 680x640
+```
+
+Screenshots for the repo come only from `tools/screenshots.py`, never from your own desktop.
+
+## Adding a feature
+
+1. Handle the phrase in `features.py` (or `commands.py` for simple desktop actions) and add a test.
+2. Add the feature, or new examples, to **`catalog.py`**: name, one line on what it does, what it needs (`offline`, `groq` or `phone`), what to say, and its settings section. The app's Features page and Home suggestions come from it.
+3. Run `python3 tools/readme_features.py` to update the README table (a test checks it).
+4. New options go in `config.example.toml`, as above. New words that start a command go in `triggers.py`.
+5. Add a line to `CHANGELOG.md` under **Unreleased**.
 
 ## Development setup
 
@@ -93,6 +116,9 @@ By contributing you agree that your work is released under the [MIT License](LIC
 | `brain.py` | Answers: exchange rates, weather, Groq, web search |
 | `island.py` | The island pop-up from the taskbar clock (GTK 3, runs with the system Python) |
 | `app.py` | The app window and tray icon; add a page here for new screens |
+| `catalog.py` | Every feature: what it does, what it needs, what to say. The app and README are built from it |
+| `tools/` | `readme_features.py` (README table from the catalog), `screenshots.py` (render the app with fake data) |
+| `docs/app-guide.md` | How to use the app, keyboard and accessibility, and the design rules |
 | `control.py` | Start/stop/check HeyIsland and read history (standard library only) |
 | `compose.py` | Message box for the phone (system Python, GTK; prints JSON) |
 | `phonelink.py` | Phone → laptop receiver (only your chat, files are saved and never opened) |
