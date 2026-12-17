@@ -10,7 +10,7 @@ say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 
 say "1/6 Checking system tools"
 missing=""
-for t in xdotool wmctrl playerctl xclip pactl notify-send; do
+for t in xdotool wmctrl playerctl xclip scrot pactl notify-send; do
     command -v "$t" >/dev/null 2>&1 || missing="$missing $t"
 done
 /usr/bin/python3 -c "import gi; gi.require_version('Gtk','3.0'); gi.require_version('XApp','1.0')" 2>/dev/null \
@@ -18,7 +18,7 @@ done
 ldconfig -p 2>/dev/null | grep -q libportaudio || missing="$missing libportaudio2"
 if [ -n "$missing" ]; then
     echo "Missing:$missing"
-    echo "On Debian/Ubuntu/Mint: sudo apt install xdotool wmctrl playerctl xclip pulseaudio-utils libnotify-bin libportaudio2 python3-gi gir1.2-xapp-1.0"
+    echo "On Debian/Ubuntu/Mint: sudo apt install xdotool wmctrl playerctl xclip scrot pulseaudio-utils libnotify-bin libportaudio2 python3-gi gir1.2-xapp-1.0"
     exit 1
 fi
 echo "ok"

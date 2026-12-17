@@ -1,4 +1,5 @@
-"""HeyIsland add-ons: routines, selected-text actions, dev commands, reminders, notes, files, clipboard, phone.
+"""HeyIsland add-ons: routines, selected-text actions, screen and page questions, dev commands, reminders,
+notes, files, clipboard, phone.
 
 handle(text) returns:
   None             not one of these features (HeyIsland tries the other commands next)
@@ -21,6 +22,7 @@ import httpx
 import clipboard
 import commands
 import files
+import look
 import settings
 from brain import groq
 from commands import Failed, key, run
@@ -79,7 +81,7 @@ class Features:
         self.key = brain_key
         t = re.sub(r"[^\w\s:'.,-]", "", text.lower()).strip(" .,")
         t = re.sub(r"^(please |can you |could you )", "", t)
-        for fn in (self.settings, self.routines, self.phone, self.selection, self.dev,
+        for fn in (self.settings, self.routines, self.phone, self.look, self.selection, self.dev,
                    self.reminders, self.notes, self.clip, self.find_files):
             out = fn(t, text)
             if out is not None:
@@ -438,6 +440,81 @@ class Features:
             self._phone_or_fail("📝 Notes\n" + text[-3500:])
             return "Notes sent to your phone."
         return None
+
+    # ------------------------------------------------------------------ screen and page
+    def _section(self, name):
+        return {**look.DEFAULTS[name], **self.cfg.get(name, {})}
+
+    def look(self, t, raw):
+        if look.is_screen_question(t):
+            if not self.key:
+                raise Failed("This needs the Groq key.")
+            whole = bool(re.search(r"\b(whole|entire|full) screen\b", t))
+            threading.Thread(target=self._screen_job, args=(raw, whole), daemon=True).start()
+            return ASYNC
+        kind = look.page_intent(t)
+        if kind:
+            if not self.key:
+                raise Failed("This needs the Groq key.")
+            url = self._browser_url()
+            if not url:
+                raise Failed("Keep the browser in front, on the page you mean.")
+            threading.Thread(target=self._page_job, args=(kind, raw, url), daemon=True).start()
+            return ASYNC
+        return None
+
+    def _screen_job(self, question, whole):
+        cfg = self._section("screen")
+        self.island("thinking", text="Looking at your screen")
+        jpeg = look.screenshot(whole or cfg.get("capture") == "screen")
+        if not jpeg:
+            self.sound("fail")
+            self.island("fail", text="Couldn't take a screenshot (is scrot installed?)")
+            return
+        out = look.ask_image(question, jpeg, self.key, cfg.get("instructions", ""))
+        if not out:
+            self.sound("fail")
+            self.island("fail", text="Couldn't reach Groq")
+            return
+        self.sound("done")
+        self.island("answer", title="Your screen", text=out)
+
+    def _page_job(self, kind, question, url):
+        cfg = self._section("page")
+        self.island("thinking", text="Reading the page")
+        try:
+            title, text = look.fetch_page(url)
+        except Exception:
+            title, text = "", ""
+        if len(text) < 500:                     # signed-in or script-built page: copy what the browser shows
+            old = run("xclip", "-o", "-selection", "clipboard")
+            key("ctrl+a")
+            time.sleep(0.2)
+            key("ctrl+c")
+            time.sleep(0.3)
+            copied = run("xclip", "-o", "-selection", "clipboard")
+            self.clipboard.put(old)
+            if len(copied) > len(text):
+                text = copied
+        if len(text) < 80:
+            self.sound("fail")
+            self.island("fail", text="Couldn't read this page")
+            return
+        text = text[: int(cfg.get("max_chars", 14000))]
+        if kind == "summary":
+            instr = cfg.get("summary_instructions", "")
+            ask = "Summarise this page."
+        else:
+            instr = "Answer the question using only this page. If the page doesn't say, say so."
+            ask = question
+        out = groq([{"role": "system", "content": f"{instr} Plain text, no markdown.\n\nPage: {title}\n{url}\n\n{text}"},
+                    {"role": "user", "content": ask}], self.key, max_tokens=600)
+        if not out:
+            self.sound("fail")
+            self.island("fail", text="Couldn't reach Groq")
+            return
+        self.sound("done")
+        self.island("answer", title=(title or "This page")[:60], text=out)
 
     # ------------------------------------------------------------------ clipboard
     def clip(self, t, raw):

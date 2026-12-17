@@ -29,6 +29,8 @@
 | Reminders | "hey, remind me in 25 minutes to stretch", "remind me at 5:30 pm to call mom", "set a timer for 10 minutes" |
 | Notes | "hey, note: ask about the deadline", "read my notes", "open my notes" |
 | Files | "hey, open my resume", "find my invoice" then "open the second one", "where is my budget spreadsheet", "open the latest download", "open my last screenshot" |
+| Screen | "hey, what's this error on my screen", "explain what's on my screen", "what's on my whole screen" |
+| Web pages | "hey, summarise this page", "what's this article about", "what does this page say about pricing" |
 | Clipboard | "hey, what did i copy", "paste the second one", "copy the third one", "paste the link i copied", "clear my clipboard history" (last 5, memory only) |
 | Phone | "hey, send this to my phone", "send the link to my phone", "send buy milk to my phone" (Telegram) |
 
@@ -40,7 +42,7 @@
 Tested on Linux Mint 22 / Xfce (X11). The island and tray icon need GTK 3 and XApp.
 
 ```sh
-sudo apt install xdotool wmctrl playerctl xclip pulseaudio-utils libnotify-bin libportaudio2 python3-gi gir1.2-xapp-1.0
+sudo apt install xdotool wmctrl playerctl xclip scrot pulseaudio-utils libnotify-bin libportaudio2 python3-gi gir1.2-xapp-1.0
 git clone https://github.com/kalyanram003/heyisland.git ~/heyisland
 cd ~/heyisland && ./install.sh
 ```
@@ -96,11 +98,13 @@ do_not_disturb = true
 |---|---|---|
 | The text of a question | Groq | Only questions that aren't laptop commands |
 | Selected text | Groq | Only when you ask "explain this", "fix the grammar", etc. |
+| A screenshot of the window in front | Groq | Only when you ask about your screen. Deleted right after. |
+| The text of the open web page | Groq | Only when you ask to summarise or ask about the page |
 | Search query | YouTube | "play ... on YouTube" |
 | Currency pair, city | open.er-api.com, wttr.in | Exchange rate and weather questions |
 | Your message | Telegram | "send ... to my phone", reminders, long builds |
 
-Never sent: audio, anything you say without "hey", your files or file names, your clipboard history, your screen.
+Never sent: audio, anything you say without "hey", your files or file names, your clipboard history, your screen (unless you ask about it).
 
 ## Free Groq limits
 
@@ -129,6 +133,7 @@ openWakeWord "hey jarvis" ─▶ island: Listening          ▼
 | `features.py` | Routines, selected text, dev commands, reminders, notes, phone |
 | `files.py` | Find and open files by voice |
 | `clipboard.py` | Clipboard history (memory only) |
+| `look.py` | Questions about your screen and the open web page |
 | `brain.py` | Answers: exchange rates, weather, Groq, web search |
 | `island.py` | The Dynamic Island pop-up (GTK 3, system Python) |
 | `toggle.py` | Tray icon and Super+J |

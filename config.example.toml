@@ -124,6 +124,22 @@ enabled = true
 keep = 5                        # how many copies to remember (1-20)
 
 # ---------------------------------------------------------------------------
+# SCREEN: "hey, what's this error on my screen", "explain what's on my whole screen".
+# Takes a screenshot only when you ask, sends it to Groq, then deletes it.
+# ---------------------------------------------------------------------------
+[screen]
+capture = "window"              # "window" (the one in front) or "screen" (everything)
+instructions = "Answer briefly and practically. If it is an error, give the likely cause and the fix."
+
+# ---------------------------------------------------------------------------
+# PAGE: "hey, summarise this page", "what does this page say about pricing".
+# The page open in the browser is read and sent to Groq.
+# ---------------------------------------------------------------------------
+[page]
+max_chars = 14000               # how much of the page to send (Groq free plan: 8,000 tokens a minute)
+summary_instructions = "Summarise the page in 3-5 short bullet-free sentences. Lead with the main point."
+
+# ---------------------------------------------------------------------------
 # PHONE: "hey, send this to my phone", reminders and long builds go to Telegram.
 # Needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID (see KEYS above).
 # ---------------------------------------------------------------------------
