@@ -56,7 +56,7 @@ class Failed(Exception):
 def run(*cmd, wait=True):
     try:
         if wait:
-            return subprocess.run(cmd, capture_output=True, text=True, timeout=20).stdout.strip()
+            return subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=20).stdout.strip()
         subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     except (OSError, subprocess.SubprocessError):
         return ""

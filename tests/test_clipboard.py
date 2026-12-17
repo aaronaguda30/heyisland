@@ -101,3 +101,19 @@ def test_disabled(clip):
 @pytest.mark.parametrize("said", ["paste it", "copy this", "open the second one", "paste"])
 def test_leaves_other_phrases_alone(clip, said):
     assert say(clip, said) is None
+
+
+def test_copied_image_time_is_tracked(monkeypatch):
+    import time as _t
+
+    import clipboard as C
+    state = {"text": "", "targets": "TARGETS image/png"}
+    h = C.ClipboardHistory(lambda *a, **k: state["targets"] if "TARGETS" in a else state["text"])
+    h.check()
+    assert h.image_at == 1                       # already there when HeyIsland started
+    state["targets"] = "TARGETS UTF8_STRING"
+    state["text"] = "hello"
+    h.check()
+    state.update(text="", targets="TARGETS image/png")
+    h.check()
+    assert abs(h.image_at - _t.time()) < 2       # a new copy

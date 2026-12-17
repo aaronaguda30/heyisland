@@ -27,6 +27,8 @@ KINDS = {
 KIND_WORDS = {"link": "link", "url": "link", "address": "link", "website": "link", "email": "email",
               "mail": "email", "number": "number", "phone number": "number", "code": "code", "snippet": "code"}
 SECRET_TARGETS = ("x-kde-passwordManagerHint", "PASSWORD")
+IMAGE_TYPES = ("image/png", "image/jpeg")
+TEXT_TYPES = ("UTF8_STRING", "STRING", "TEXT", "text/plain", "text/plain;charset=utf-8")
 MAX_LEN = 20000
 
 
@@ -44,6 +46,9 @@ class ClipboardHistory:
         self._last = None
         self._ignore = None
         self._stop = threading.Event()
+        self.paused = False          # while HeyIsland borrows the clipboard (copying selected files)
+        self.image_at = 0            # when an image (like a copied screenshot) last landed on the clipboard
+        self._had_image = None
 
     def configure(self, cfg):
         c = cfg.get("clipboard", {})
@@ -63,18 +68,25 @@ class ClipboardHistory:
 
     def _watch(self):
         while not self._stop.wait(self.poll):
-            if self.enabled:
-                self.check()
+            if self.enabled and not self.paused:
+                try:
+                    self.check()
+                except Exception:                 # one odd clipboard must not stop the history for good
+                    pass
 
     def check(self):
-        text = self.run("xclip", "-o", "-selection", "clipboard")
+        targets = (self.run("xclip", "-o", "-selection", "clipboard", "-t", "TARGETS") or "").split()
+        has_image = any(t in targets for t in IMAGE_TYPES)
+        if has_image and not self._had_image:
+            self.image_at = 1 if self._had_image is None else time.time()   # 1: was there before HeyIsland started
+        self._had_image = has_image
+        if not any(t in targets for t in TEXT_TYPES) or any(s in targets for s in SECRET_TARGETS):
+            return                                # an image, nothing, or a password: no text to keep
+        text = self.run("xclip", "-o", "-selection", "clipboard", "-t", "UTF8_STRING")
         if not text or text == self._last:
             return
         self._last = text
-        if text == self._ignore or len(text) > MAX_LEN:
-            return
-        targets = self.run("xclip", "-o", "-selection", "clipboard", "-t", "TARGETS")
-        if any(s in targets for s in SECRET_TARGETS):
+        if text == self._ignore or len(text) > MAX_LEN or has_image:
             return
         self.add(text)
 
@@ -89,6 +101,45 @@ class ClipboardHistory:
         p = subprocess.Popen(["xclip", "-selection", "clipboard"], stdin=subprocess.PIPE,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         p.communicate(text.encode())
+
+    # ------------------------------------------------------------------ images and borrowing
+    @staticmethod
+    def _xclip_out(target):
+        try:
+            return subprocess.run(["xclip", "-o", "-selection", "clipboard", "-t", target],
+                                  capture_output=True, timeout=5).stdout
+        except (OSError, subprocess.SubprocessError):
+            return b""
+
+    def image(self):
+        """(name, bytes) of an image on the clipboard, or None."""
+        for target, name, magic in (("image/png", "image.png", b"\x89PNG"), ("image/jpeg", "image.jpg", b"\xff\xd8")):
+            data = self._xclip_out(target)
+            if data.startswith(magic):
+                return name, data
+        return None
+
+    def snapshot(self):
+        """What is on the clipboard now, to put back later."""
+        targets = self._xclip_out("TARGETS").decode(errors="ignore").split()
+        for target in ("image/png", "UTF8_STRING", "text/plain", "STRING"):
+            if target in targets:
+                data = self._xclip_out(target)
+                if data:
+                    return target, data
+        return None
+
+    def restore(self, snap):
+        if not snap:
+            self.put("")
+            return
+        target, data = snap
+        if target.startswith("image/"):
+            p = subprocess.Popen(["xclip", "-selection", "clipboard", "-t", target], stdin=subprocess.PIPE,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            p.communicate(data)
+        else:
+            self.put(data.decode(errors="replace"))
 
     def find(self, kind):
         pat = KINDS[kind]
