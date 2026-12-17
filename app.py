@@ -625,7 +625,12 @@ class Window(Gtk.ApplicationWindow):
             self._say(self.tg_result, False, str(e))
             return
         self.tg_token.set_text("")
-        self._say(self.tg_result, True, "Saved. \"Hey, send this to my phone\" works from your next command.")
+        source = settings.secret_source("TELEGRAM_BOT_TOKEN", self.app.cfg())
+        if not token and source not in ("secrets.env", "environment"):
+            self._say(self.tg_result, False, f"Saved the chat id only: the token box was empty, so the bot is still the "
+                                             f"one from {source}. Paste your new bot's token in step 2 and Save again.")
+        else:
+            self._say(self.tg_result, True, "Saved. \"Hey, send this to my phone\" works from your next command.")
         self.connections_refresh()
         self.refresh()
 
