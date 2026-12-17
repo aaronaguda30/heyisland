@@ -94,6 +94,7 @@ By contributing you agree that your work is released under the [MIT License](LIC
 | `island.py` | The Dynamic Island pop-up (GTK 3, runs with the system Python) |
 | `app.py` | The app window and tray icon; add a page here for new screens |
 | `control.py` | Start/stop/check HeyIsland and read history (standard library only) |
+| `compose.py` | Message box for the phone (system Python, GTK; prints JSON) |
 | `phonelink.py` | Phone → laptop receiver (only your chat, files are saved and never opened) |
 | `connect.py` | Groq and Telegram checks for the Connections page (standard library only, never raises) |
 | `toggle.py` | Super+J (`--toggle`) |

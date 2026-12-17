@@ -38,7 +38,7 @@
 | Screen | "hey, what's this error on my screen", "explain what's on my screen", "what's on my whole screen" |
 | Web pages | "hey, summarise this page", "what's this article about", "what does this page say about pricing" |
 | Clipboard | "hey, what did i copy", "paste the second one", "copy the third one", "paste the link i copied", "clear my clipboard history" (last 5, memory only) |
-| Laptop → phone | "hey, send this to my phone" (selection or link), "send a screenshot to my phone", "send this window to my phone", "send my last screenshot to my phone", "send my resume to my phone" (any file), "send the latest download to my phone", "send buy milk to my phone" (Telegram) |
+| Laptop → phone | **What you selected:** select photos or files in the file manager and say "hey, send this photo to my phone" (or "these files", "the selected files"); add "saying …" for a caption. **A screenshot:** "send this screenshot to my phone" sends the one you just took (saved or copied), "send a screenshot to my phone" takes a new one, "send this window to my phone". **Any file:** "send my resume to my phone", "send the latest download to my phone". **Messages:** "message my phone I'll be late" sends your words as you said them; "send a message to my phone" opens a box to type it (and attach files). Also "send this to my phone" (selected text or the link) and "send what i copied to my phone" |
 | Phone → laptop | Send your bot text, links, photos, videos, voice notes or files: they're saved in **~/Island Files**, text and links are copied to your clipboard and a pop-up tells you. Then "hey, open island files", "what did i get from my phone", "open the last photo from my phone", "copy the last link from my phone" |
 
 **Sounds:** a tick means it heard you, two rising ticks mean done, and a low tone means it couldn't.
@@ -175,6 +175,7 @@ openWakeWord "hey jarvis" ─▶ island: Listening          ▼
 | `island.py` | The Dynamic Island pop-up (GTK 3, system Python) |
 | `app.py` | The HeyIsland app: tray icon and window (GTK 3, system Python, one copy at a time) |
 | `control.py` | Start, stop and check HeyIsland; reads the history from the log |
+| `compose.py` | The box to type a message for your phone (and attach files) |
 | `phonelink.py` | Phone → laptop: receives from your bot and saves into Island Files |
 | `connect.py` | Checks for the Connections page: Groq key and models, Telegram bot, chat and test message |
 | `toggle.py` | Super+J (`--toggle`); kept for old autostart entries |

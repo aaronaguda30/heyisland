@@ -46,6 +46,9 @@ def expand(p):
     return Path(os.path.expanduser(p))
 
 
+FILE_WORDS_RE = r"\b(file|files|photo|photos|picture|pictures|pic|pics|image|images|video|videos|document|documents|pdf|pdfs)\b"
+
+
 class Features:
     def __init__(self, island, sound):
         self.island = island          # island(state, **kw)
@@ -102,14 +105,14 @@ class Features:
         return token, (chat or "").strip()
 
     # ------------------------------------------------------------------ entry
-    def handle(self, text, brain_key):
+    def handle(self, text, brain_key, raw=None):
         self.key = brain_key
         self._reload_if_changed()
         t = re.sub(r"[^\w\s:'.,-]", "", text.lower()).strip(" .,")
         t = re.sub(r"^(please |can you |could you )", "", t)
         for fn in (self.settings, self.routines, self.phone, self.look, self.selection, self.dev, self.tools,
                    self.reminders, self.notes, self.inbox, self.clip, self.find_files):
-            out = fn(t, text)
+            out = fn(t, raw or text)
             if out is not None:
                 return out
         return None
@@ -214,7 +217,7 @@ class Features:
     def _selected_text():
         sel = run("xclip", "-o", "-selection", "primary").strip()
         if not sel:
-            sel = run("xclip", "-o", "-selection", "clipboard").strip()
+            sel = run("xclip", "-o", "-selection", "clipboard", "-t", "UTF8_STRING").strip()
         return sel[:6000]
 
     def _selection_job(self, kind, instr, text):
@@ -534,12 +537,12 @@ class Features:
         except Exception:
             title, text = "", ""
         if len(text) < 500:                     # signed-in or script-built page: copy what the browser shows
-            old = run("xclip", "-o", "-selection", "clipboard")
+            old = run("xclip", "-o", "-selection", "clipboard", "-t", "UTF8_STRING")
             key("ctrl+a")
             time.sleep(0.2)
             key("ctrl+c")
             time.sleep(0.3)
-            copied = run("xclip", "-o", "-selection", "clipboard")
+            copied = run("xclip", "-o", "-selection", "clipboard", "-t", "UTF8_STRING")
             self.clipboard.put(old)
             if len(copied) > len(text):
                 text = copied
@@ -582,14 +585,46 @@ class Features:
         return out
 
     # ------------------------------------------------------------------ phone
+    # ------------------------------------------------------------------ laptop -> phone
+    PHONE = r"(?:my |the )?(?:phone|mobile|telegram|iphone)"
+    CAPTION = r"(?: (?:saying|with (?:the |a )?(?:caption|message|note|text))(?: that)? (?P<cap>.+))?"
+    FILE_WORDS = (r"(?:one|ones|file|files|photo|photos|picture|pictures|pic|pics|image|images|video|videos|"
+                  r"document|documents|pdf|pdfs|item|items)")
+    SELECTED = re.compile(rf"(?:this|that|it|these|those|(?:the |my )?selected|the highlighted)(?: {FILE_WORDS})?"
+                          rf"|(?:the |my )?selected {FILE_WORDS}")
+    RECENT_SHOT = re.compile(r"(?:this|that|my) screen ?shot|the screen ?shot (?:that )?i (?:just )?(?:took|taken|copied)"
+                             r"|(?:the |my )?(?:copied|clipboard) (?:image|picture|photo|screen ?shot)"
+                             r"|the (?:image|picture|photo|screen ?shot) i (?:just )?copied")
+    SCREEN_WORDS = re.compile(r"(a |the )?(screenshot|screen ?shot|screen|picture of (my |the )?screen)"
+                              r"( of (my |the )?(whole |entire |full )?screen)?|my (whole |entire |full )?screen")
+    WINDOW_WORDS = re.compile(r"(a screenshot of )?(this|the|my) (window|app)")
+    FILE_MANAGERS = {"thunar", "nemo", "nautilus", "org.gnome.nautilus", "caja", "pcmanfm", "pcmanfm-qt", "dolphin",
+                     "xfdesktop", "desktop_window"}
+
     def phone(self, t, raw):
         if re.fullmatch(r"send (my )?notes to (my )?phone", t):
             return None                                  # handled by notes()
-        m = re.fullmatch(r"send (?P<what>.+?) to (my )?(phone|mobile|telegram|iphone)", t)
+        P = self.PHONE
+        # a box to type the message: "send a message to my phone"
+        if re.fullmatch(rf"(?:send|write|type|compose) (?:a |an )?(?:custom |new |long )?(?:message|text|note) to {P}"
+                        rf"|(?:message|text) {P}", t):
+            self._need_phone()
+            threading.Thread(target=self._compose, daemon=True).start()
+            return ASYNC
+        # a spoken message: "message my phone I'll be late", "send to my phone buy milk"
+        m = re.fullmatch(rf"(?:message|text|tell) {P}(?: saying| that)? (?P<msg>.+)"
+                         rf"|send (?:a |an )?(?:message |text |note )?to {P}(?: saying| that)? (?P<msg2>.+)"
+                         rf"|send (?:a |an )?(?:message|text|note) to {P} (?:saying|that) (?P<msg3>.+)", t)
+        if m:
+            msg = self._spoken_message(raw, m.group("msg") or m.group("msg2") or m.group("msg3"))
+            self._phone_or_fail(msg)
+            return f"Sent to your phone: {msg[:90]}"
+        m = re.fullmatch(rf"send (?P<what>.+?) to {P}{self.CAPTION}", t)
         if not m:
             return None
         what = m.group("what")
-        sent = self._phone_media(what)
+        cap = self._spoken_caption(raw) if m.group("cap") else ""
+        sent = self._phone_media(what, cap)
         if sent is not None:
             return sent
         if what in ("this", "that", "it", "the selection", "the selected text", "this text"):
@@ -597,44 +632,71 @@ class Features:
             if not content:
                 content = self._browser_url()
             if not content:
-                raise Failed("Select text first, or keep the browser in front to send its link.")
+                raise Failed("Select text or a file first, or say \"send a message to my phone\" to type one.")
         elif re.fullmatch(r"(the |this )?(link|page|url|tab|website|video)", what):
             content = self._browser_url()
             if not content:
                 raise Failed("Couldn't read the link. Keep the browser in front.")
-        elif what in ("the clipboard", "clipboard", "what i copied"):
-            content = run("xclip", "-o", "-selection", "clipboard")
+        elif what in ("the clipboard", "clipboard", "what i copied", "the thing i copied"):
+            content = run("xclip", "-o", "-selection", "clipboard", "-t", "UTF8_STRING")
             if not content:
+                image = self.clipboard.image()
+                if image:
+                    self._need_phone()
+                    threading.Thread(target=self._send_image, args=(image, cap), daemon=True).start()
+                    return ASYNC
                 raise Failed("The clipboard is empty.")
         else:
-            orig = re.search(r"(?i)send (.+?) to (my )?(phone|mobile|telegram|iphone)", raw)
-            content = orig.group(1) if orig else what
-        self._phone_or_fail("📎 " + content[:3800])
+            content = self._spoken_message(raw, what, before_phone=True)
+            self._phone_or_fail(content + (f"\n{cap}" if cap else ""))
+            return f"Sent to your phone: {content[:90]}"
+        self._phone_or_fail("📎 " + content[:3800] + (f"\n{cap}" if cap else ""))
         return "Sent to your phone."
 
-    # screenshots and files -> phone
-    SCREEN_WORDS = re.compile(r"(a |the )?(screenshot|screen ?shot|screen|picture of (my |the )?screen)"
-                              r"( of (my |the )?(whole |entire |full )?screen)?|my (whole |entire |full )?screen")
-    WINDOW_WORDS = re.compile(r"(a screenshot of )?(this|the|my) (window|app)")
+    @staticmethod
+    def _spoken_message(raw, fallback, before_phone=False):
+        """The message as it was said (capitals and punctuation kept), from the raw words."""
+        if before_phone:
+            m = re.search(r"(?i)\bsend\s+(.+?)\s+to\s+(?:my\s+|the\s+)?(?:phone|mobile|telegram|iphone)\b", raw)
+        else:
+            m = re.search(r"(?i)\b(?:phone|mobile|telegram|iphone)\b[\s,:.-]*(?:(?:saying|that)\b[\s,:-]*)?(.+)$", raw)
+        msg = (m.group(1) if m else fallback).strip()
+        return msg[:3800] or fallback
 
-    def _phone_media(self, what):
-        """Send a screenshot or a file. Returns ASYNC, raises Failed, or None if `what` is just text."""
+    @staticmethod
+    def _spoken_caption(raw):
+        m = re.search(r"(?i)\b(?:saying|with\s+(?:the\s+|a\s+)?(?:caption|message|note|text))\b[\s,:-]*(?:that\s+)?(.+)$", raw)
+        return m.group(1).strip()[:1000] if m else ""
+
+    def _phone_media(self, what, cap=""):
+        """Send a screenshot or files. Returns ASYNC, raises Failed, or None if `what` is just text."""
         if self.WINDOW_WORDS.fullmatch(what) or self.SCREEN_WORDS.fullmatch(what):
             whole = not self.WINDOW_WORDS.fullmatch(what)
             self._need_phone()
-            threading.Thread(target=self._send_screenshot, args=(whole,), daemon=True).start()
+            threading.Thread(target=self._send_screenshot, args=(whole, cap), daemon=True).start()
             return ASYNC
-        path = None
+        if self.RECENT_SHOT.fullmatch(what):
+            return self._send_recent_screenshot(cap)
+        paths = None
         if re.fullmatch(r"(the |my )?(last|latest|newest) (screenshot|screen ?shot)", what):
-            home = Path.home()
-            path = (files.latest(home / "Pictures" / "Screenshots", files.TYPES["image"])
-                    or files.latest(home / "Pictures", files.TYPES["image"], "screenshot"))
+            path = self._latest_saved_screenshot()
             if not path:
                 raise Failed("No screenshot found in Pictures.")
+            paths = [path]
         elif re.fullmatch(r"(the |my )?(last|latest|newest) (download|downloaded file|file i downloaded)", what):
             path = files.latest(Path.home() / "Downloads")
             if not path:
                 raise Failed("Downloads is empty.")
+            paths = [path]
+        elif self.SELECTED.fullmatch(what):
+            paths = self._selected_files()
+            if paths is None:                       # no file manager in front
+                if re.search(FILE_WORDS_RE, what):
+                    raise Failed("Select it in the file manager first, and keep that window in front.")
+                return None                         # "send this to my phone": selected text or the link
+            paths = [p for p in paths if p.is_file()]
+            if not paths:
+                raise Failed("Nothing selected. Select a file in the file manager first (folders can't be sent).")
         else:
             m = re.fullmatch(r"(?:the )?files? (?:called |named )?(?P<q>.+)|my (?P<q2>.+)", what)
             if not m:
@@ -648,38 +710,137 @@ class Features:
                 if m.group("q2") and not kind:
                     return None                     # not a file: send the words
                 raise Failed(f"Couldn't find a file called \"{q}\".")
-            path = found[0]
-            if path.is_dir():
-                raise Failed(f"{path.name} is a folder. Name a file inside it.")
+            if found[0].is_dir():
+                raise Failed(f"{found[0].name} is a folder. Name a file inside it.")
+            paths = [found[0]]
         self._need_phone()
-        threading.Thread(target=self._send_file, args=(path,), daemon=True).start()
+        threading.Thread(target=self._send_files, args=(paths[:10], cap), daemon=True).start()
         return ASYNC
 
     def _need_phone(self):
         if not (self.cfg.get("phone", {}).get("enabled", True) and self.tg_token and self.tg_chat):
             raise Failed("Set up your phone first: HeyIsland app → Connections.")
 
-    def _send_screenshot(self, whole):
+    # what is selected / just taken
+    @staticmethod
+    def _active_class():
+        wid = run("xdotool", "getactivewindow")
+        if not wid:
+            return set()
+        return {c.lower() for c in re.findall(r'"([^"]*)"', run("xprop", "-id", wid, "WM_CLASS"))}
+
+    def _selected_files(self):
+        """Files selected in the file manager in front (by copying them), or None if no file manager is in front."""
+        if not self._active_class() & self.FILE_MANAGERS:
+            return None
+        before = self.clipboard.snapshot()
+        self.clipboard.paused = True
+        mark = f"heyisland-{time.time_ns()}"
+        try:
+            self.clipboard.put(mark)                # so an old copy is never mistaken for the selection
+            time.sleep(0.05)
+            key("ctrl+c")
+            for _ in range(15):
+                time.sleep(0.1)
+                for target in ("text/uri-list", "x-special/gnome-copied-files", "UTF8_STRING"):
+                    got = run("xclip", "-o", "-selection", "clipboard", "-t", target)
+                    if got and got != mark:
+                        paths = files.copied_paths(got)
+                        if paths:
+                            return paths
+            return []
+        finally:
+            self.clipboard.restore(before)          # put back what you had copied
+            self.clipboard.paused = False
+
+    @staticmethod
+    def _latest_saved_screenshot():
+        home = Path.home()
+        return (files.latest(home / "Pictures" / "Screenshots", files.TYPES["image"])
+                or files.latest(home / "Pictures", files.TYPES["image"], "screenshot"))
+
+    def _send_recent_screenshot(self, cap):
+        """The screenshot you just took: copied to the clipboard or saved, whichever is newer."""
+        saved = self._latest_saved_screenshot()
+        saved_at = saved.stat().st_mtime if saved else 0
+        image = self.clipboard.image() if self.clipboard.image_at else None
+        if image and self.clipboard.image_at >= saved_at:
+            self._need_phone()
+            threading.Thread(target=self._send_image, args=(image, cap), daemon=True).start()
+            return ASYNC
+        if saved:
+            self._need_phone()
+            threading.Thread(target=self._send_files, args=([saved], cap), daemon=True).start()
+            return ASYNC
+        if image:
+            self._need_phone()
+            threading.Thread(target=self._send_image, args=(image, cap), daemon=True).start()
+            return ASYNC
+        raise Failed("No screenshot yet. Take one (Print Screen), or say \"send a screenshot to my phone\".")
+
+    # sending (background)
+    def _send_screenshot(self, whole, cap=""):
         self.island("thinking", text="Sending a screenshot to your phone")
         jpeg = look.screenshot(whole)
-        ok = bool(jpeg) and self.send_phone_file("screenshot.jpg", jpeg, "🖥 Screenshot from your laptop", photo=True)
+        ok = bool(jpeg) and self.send_phone_file("screenshot.jpg", jpeg, cap or "🖥 Screenshot from your laptop", photo=True)
         self.sound("done" if ok else "fail")
         self.island("done" if ok else "fail", text="Screenshot sent to your phone." if ok else "Couldn't send the screenshot.")
 
-    def _send_file(self, path):
-        self.island("thinking", text=f"Sending {path.name} to your phone")
-        try:
-            size = path.stat().st_size
-        except OSError:
-            size = -1
-        if size < 0 or size > 50 * 1024 * 1024:
-            self.sound("fail")
-            self.island("fail", text=f"{path.name} is over 50 MB, too big for Telegram." if size > 0 else "Can't read that file.")
-            return
-        photo = path.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp") and size < 10 * 1024 * 1024
-        ok = self.send_phone_file(path.name, path.read_bytes(), f"📎 {path.name}", photo=photo)
+    def _send_image(self, image, cap=""):
+        name, data = image
+        self.island("thinking", text="Sending the screenshot to your phone")
+        ok = self.send_phone_file(name, data, cap or "🖼 From your laptop", photo=len(data) < 10 * 1024 * 1024)
         self.sound("done" if ok else "fail")
-        self.island("done" if ok else "fail", text=f"Sent {path.name} to your phone." if ok else f"Couldn't send {path.name}.")
+        self.island("done" if ok else "fail", text="Sent to your phone." if ok else "Couldn't send it.")
+
+    def _send_files(self, paths, cap=""):
+        names = paths[0].name if len(paths) == 1 else f"{len(paths)} files"
+        self.island("thinking", text=f"Sending {names} to your phone")
+        failed = []
+        for i, path in enumerate(paths):
+            try:
+                size = path.stat().st_size
+            except OSError:
+                failed.append(f"{path.name} (can't read it)")
+                continue
+            if size > 50 * 1024 * 1024:
+                failed.append(f"{path.name} (over 50 MB)")
+                continue
+            photo = path.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp") and size < 10 * 1024 * 1024
+            caption = cap if (cap and i == 0) else ("" if photo else f"📎 {path.name}")
+            if not self.send_phone_file(path.name, path.read_bytes(), caption, photo=photo):
+                failed.append(path.name)
+        ok = len(failed) < len(paths)
+        self.sound("done" if not failed else "fail")
+        if not failed:
+            text = f"Sent {names} to your phone."
+        elif ok:
+            text = "Sent, except: " + ", ".join(failed)
+        else:
+            text = "Couldn't send " + ", ".join(failed)
+        self.island("done" if not failed else "fail", text=text)
+
+    def _compose(self, text=""):
+        self.island("thinking", text="Type your message in the box")
+        try:
+            out = subprocess.run(["/usr/bin/python3", str(Path(__file__).resolve().parent / "compose.py"), "--text", text],
+                                 capture_output=True, text=True, timeout=3600).stdout.strip()
+            data = json.loads(out) if out else None
+        except (OSError, subprocess.SubprocessError, ValueError):
+            data = None
+        if not data:
+            self.island("done", text="Not sent.")
+            return
+        if data.get("text") and not self.send_phone(data["text"]):
+            self.sound("fail")
+            self.island("fail", text="Couldn't reach Telegram.")
+            return
+        paths = [Path(p) for p in data.get("files", []) if Path(p).is_file()]
+        if paths:
+            self._send_files(paths[:10])
+            return
+        self.sound("done")
+        self.island("done", text="Message sent to your phone.")
 
     def send_phone_file(self, name, data, caption="", photo=False):
         if not (self.tg_token and self.tg_chat):

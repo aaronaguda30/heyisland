@@ -17,6 +17,7 @@ import os
 import re
 import time
 import unicodedata
+import urllib.parse
 from difflib import SequenceMatcher
 from pathlib import Path
 
@@ -324,3 +325,19 @@ class Files:
                 reply += f" {others} other match{'es' if others > 1 else ''}: say \"find my {q}\"."
             return reply
         return None
+
+
+def copied_paths(text):
+    """Files from what a file manager puts on the clipboard: a URI list, GNOME's "copy\nfile://..." or plain paths."""
+    out = []
+    for line in (text or "").splitlines():
+        line = line.strip()
+        if line.startswith("file://"):
+            path = Path(urllib.parse.unquote(urllib.parse.urlparse(line).path))
+        elif line.startswith("/"):
+            path = Path(line)
+        else:
+            continue                              # "copy", "cut", comments
+        if path.exists() and path not in out:
+            out.append(path)
+    return out

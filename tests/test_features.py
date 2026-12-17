@@ -1,3 +1,4 @@
+import json
 import time
 import tomllib
 
@@ -77,8 +78,8 @@ def test_notes_round_trip(feat):
 
 
 def test_send_spoken_text_to_phone(feat):
-    assert feat.handle("send buy milk to my phone", "KEY") == "Sent to your phone."
-    assert feat.sent == ["📎 buy milk"]
+    assert feat.handle("send buy milk to my phone", "KEY") == "Sent to your phone: buy milk"
+    assert feat.sent == ["buy milk"]
 
 
 @pytest.mark.parametrize("out, code, summary", [
@@ -136,9 +137,9 @@ def phone(feat, monkeypatch):
 
 def test_send_screenshot_to_phone(phone):
     assert phone.handle("send a screenshot to my phone", "KEY") is F.ASYNC
-    assert phone.started[-1] == ("_send_screenshot", (True,))
+    assert phone.started[-1] == ("_send_screenshot", (True, ""))
     assert phone.handle("send this window to my phone", "KEY") is F.ASYNC
-    assert phone.started[-1] == ("_send_screenshot", (False,))
+    assert phone.started[-1] == ("_send_screenshot", (False, ""))
     phone._send_screenshot(True)
     assert phone.files_sent == [("screenshot.jpg", True)]
 
@@ -148,8 +149,8 @@ def test_send_file_to_phone(phone, monkeypatch, tmp_path):
     doc.write_bytes(b"%PDF")
     monkeypatch.setattr(phone.files, "_search", lambda tokens, kind: [doc] if tokens == ["resume"] else [])
     assert phone.handle("send my resume to my phone", "KEY") is F.ASYNC
-    assert phone.started[-1] == ("_send_file", (doc,))
-    phone._send_file(doc)
+    assert phone.started[-1] == ("_send_files", ([doc], ""))
+    phone._send_files([doc])
     assert phone.files_sent == [("Resume_Sam.pdf", False)]
     with pytest.raises(F.Failed):
         phone.handle("send the file xyzzy to my phone", "KEY")
@@ -157,9 +158,9 @@ def test_send_file_to_phone(phone, monkeypatch, tmp_path):
 
 def test_words_that_are_not_files_are_sent_as_text(phone, monkeypatch):
     monkeypatch.setattr(phone.files, "_search", lambda tokens, kind: [])
-    assert phone.handle("send my love to my phone", "KEY") == "Sent to your phone."
-    assert phone.sent[-1].endswith("my love")
-    assert phone.handle("send buy milk to my phone", "KEY") == "Sent to your phone."
+    assert phone.handle("send my love to my phone", "KEY") == "Sent to your phone: my love"
+    assert phone.sent[-1] == "my love"
+    assert phone.handle("send buy milk to my phone", "KEY") == "Sent to your phone: buy milk"
 
 
 def test_phone_media_needs_setup(feat):
@@ -181,3 +182,123 @@ def test_island_files_commands(feat, calls, monkeypatch, tmp_path):
     monkeypatch.setattr(feat.clipboard, "put", put.append)
     assert feat.handle("copy the last link from my phone", "KEY") == "Copied."
     assert put == ["https://example.com"]
+
+
+@pytest.mark.parametrize("said, raw, msg", [
+    ("message my phone i'll be late", "message my phone I'll be late", "I'll be late"),
+    ("text my phone saying call ravi at 5", "Text my phone, saying call Ravi at 5.", "call Ravi at 5."),
+    ("tell my phone that the build is done", "tell my phone that the build is done", "the build is done"),
+    ("send to my phone buy milk and eggs", "send to my phone buy milk and eggs", "buy milk and eggs"),
+    ("send a message to my phone saying meeting moved to 4", "send a message to my phone saying Meeting moved to 4",
+     "Meeting moved to 4"),
+])
+def test_custom_spoken_messages_keep_what_was_said(phone, said, raw, msg):
+    assert phone.handle(said, "KEY", raw=raw) == f"Sent to your phone: {msg}"
+    assert phone.sent[-1] == msg
+
+
+@pytest.mark.parametrize("said", ["send a message to my phone", "message my phone", "write a message to my phone",
+                                  "send a custom message to my phone"])
+def test_typing_box_for_a_message(phone, said):
+    assert phone.handle(said, "KEY") is F.ASYNC
+    assert phone.started[-1] == ("_compose", ())
+
+
+def test_typing_box_sends_text_and_files(phone, monkeypatch, tmp_path):
+    doc = tmp_path / "a.pdf"
+    doc.write_bytes(b"x")
+    out = json.dumps({"text": "Hello from the box", "files": [str(doc)]})
+    monkeypatch.setattr(F.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": out})())
+    phone._compose()
+    assert phone.sent[-1] == "Hello from the box" and phone.files_sent == [("a.pdf", False)]
+    monkeypatch.setattr(F.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": ""})())
+    phone._compose()                                   # cancelled: nothing more sent
+    assert len(phone.sent) == 1
+
+
+@pytest.fixture
+def selected(phone, monkeypatch, tmp_path):
+    pics = [tmp_path / "beach.jpg", tmp_path / "notes.pdf"]
+    for p in pics:
+        p.write_bytes(b"x")
+    state = {"front": {"thunar"}, "paths": pics}
+    monkeypatch.setattr(phone, "_selected_files",
+                        lambda: list(state["paths"]) if state["front"] & phone.FILE_MANAGERS else None)
+    return state
+
+
+@pytest.mark.parametrize("said", ["send this photo to my phone", "send these files to my phone", "send this to my phone",
+                                  "send the selected files to my phone", "send it to my phone"])
+def test_send_selected_files(selected, phone, said):
+    assert phone.handle(said, "KEY") is F.ASYNC
+    name, (paths, cap) = phone.started[-1]
+    assert name == "_send_files" and [p.name for p in paths] == ["beach.jpg", "notes.pdf"] and cap == ""
+
+
+def test_selected_photo_with_caption(selected, phone):
+    phone.handle("send this photo to my phone saying look at this view", "KEY",
+                 raw="send this photo to my phone saying Look at this view!")
+    assert phone.started[-1][1][1] == "Look at this view!"
+    phone._send_files(selected["paths"], "Look at this view!")
+    assert phone.files_sent == [("beach.jpg", True), ("notes.pdf", False)]
+
+
+def test_selected_without_a_file_manager(selected, phone):
+    selected["front"] = {"firefox"}
+    with pytest.raises(F.Failed, match="file manager"):
+        phone.handle("send this photo to my phone", "KEY")
+    assert phone.handle("send this to my phone", "KEY") == "Sent to your phone."     # selected text instead
+    assert phone.sent[-1] == "📎 some selected text"
+
+
+def test_nothing_selected(selected, phone):
+    selected["paths"] = []
+    with pytest.raises(F.Failed, match="Nothing selected"):
+        phone.handle("send this file to my phone", "KEY")
+
+
+def test_selected_files_reads_the_copy_and_puts_the_clipboard_back(feat, monkeypatch, tmp_path):
+    pic = tmp_path / "a b.jpg"
+    pic.write_bytes(b"x")
+    monkeypatch.setattr(F.Features, "_active_class", staticmethod(lambda: {"thunar"}))
+    clip = feat.clipboard
+    restored = []
+    monkeypatch.setattr(clip, "snapshot", lambda: ("UTF8_STRING", b"my old copy"))
+    monkeypatch.setattr(clip, "restore", restored.append)
+    monkeypatch.setattr(clip, "put", lambda text: None)
+    monkeypatch.setattr(F, "key", lambda *k: None)
+    monkeypatch.setattr(F.time, "sleep", lambda s: None)
+    monkeypatch.setattr(F, "run", lambda *a, **k: f"file://{str(pic).replace(' ', '%20')}" if "text/uri-list" in a else "")
+    assert feat._selected_files() == [pic]
+    assert restored == [("UTF8_STRING", b"my old copy")] and clip.paused is False
+    monkeypatch.setattr(F.Features, "_active_class", staticmethod(lambda: {"firefox"}))
+    assert feat._selected_files() is None
+
+
+def test_recent_screenshot_prefers_the_newest(phone, monkeypatch, tmp_path):
+    shot = tmp_path / "Screenshot_1.png"
+    shot.write_bytes(b"x")
+    monkeypatch.setattr(phone, "_latest_saved_screenshot", lambda: shot)
+    monkeypatch.setattr(phone.clipboard, "image", lambda: ("image.png", b"\x89PNGdata"))
+    phone.clipboard.image_at = shot.stat().st_mtime + 5            # copied after saving
+    assert phone.handle("send this screenshot to my phone", "KEY") is F.ASYNC
+    assert phone.started[-1][0] == "_send_image"
+    phone.clipboard.image_at = 1                                    # an old copy
+    phone.handle("send the screenshot i just took to my phone", "KEY")
+    assert phone.started[-1] == ("_send_files", ([shot], ""))
+
+
+def test_copied_image_is_sent_when_the_clipboard_has_no_text(phone, calls, monkeypatch):
+    monkeypatch.setattr(phone.clipboard, "image", lambda: ("image.png", b"\x89PNGdata"))
+    assert phone.handle("send what i copied to my phone", "KEY") is F.ASYNC
+    phone._send_image(("image.png", b"\x89PNGdata"))
+    assert phone.files_sent == [("image.png", True)]
+
+
+@pytest.mark.parametrize("text, cmd, said", [
+    ("Hey Island, message my phone I'll call Ravi.", "message my phone i'll call ravi", "message my phone I'll call Ravi"),
+    ("hey   island send X", "send x", "send X"),
+])
+def test_original_wording(text, cmd, said):
+    from triggers import original
+    assert original(text, cmd) == said

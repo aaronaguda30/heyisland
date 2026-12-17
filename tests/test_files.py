@@ -127,3 +127,15 @@ def test_leaves_other_commands_alone(files, said):
 def test_not_found_says_so(files):
     with pytest.raises(Fail, match="xyzzy"):
         files.handle("open my xyzzy")
+
+
+def test_copied_paths(tmp_path):
+    from files import copied_paths
+    a, b = tmp_path / "my photo.jpg", tmp_path / "b.pdf"
+    a.write_bytes(b"x")
+    b.write_bytes(b"x")
+    uri = f"file://{str(a).replace(' ', '%20')}\r\nfile://{b}\r\n"
+    assert copied_paths(uri) == [a, b]
+    assert copied_paths(f"copy\nfile://{b}") == [b]                  # GNOME style
+    assert copied_paths(f"{a}\n/does/not/exist\n#comment") == [a]
+    assert copied_paths("") == []

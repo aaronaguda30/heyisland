@@ -35,7 +35,7 @@ import control
 import features
 import settings
 from brain import Brain, groq_key
-from triggers import STRONG, clean, trigger
+from triggers import STRONG, clean, original, trigger
 
 HERE = settings.HERE
 MODELS = settings.MODELS
@@ -148,9 +148,9 @@ class HeyIsland:
             log(f"ignored speech ({len(quick.split())} words)")
             return
         text = self.transcribe(self.accurate, audio) or quick
-        cmd = trigger(text, armed)
+        cmd, said = trigger(text, armed), text
         if cmd is None:
-            cmd = trigger(quick, armed)
+            cmd, said = trigger(quick, armed), quick
         log(f"heard: {text!r} -> {cmd!r}")
         if cmd is None:
             return
@@ -170,7 +170,7 @@ class HeyIsland:
         self.sound(self.tick)
         self.island("heard", text=cmd)
         try:
-            reply = self.features.handle(cmd, self.brain.key)
+            reply = self.features.handle(cmd, self.brain.key, raw=original(said, cmd))
             if reply is features.ASYNC:
                 log("running in background:", cmd)
                 return

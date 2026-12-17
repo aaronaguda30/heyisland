@@ -12,12 +12,22 @@ INTENT = re.compile(
     r"will|should|tell|check|give|find|define|explain|convert|calculate|"
     r"summari[sz]e|fix|correct|make|rewrite|translate|reply|write|paste|send|remind|timer|cancel|clear|"
     r"note|take a note|remember|read|list|run|build|git|project|reload|edit|switch to|"
-    r"locate|look for|copy|free|commit|review|restart|kill|tldr|\w+ mode)\b")
+    r"locate|look for|copy|free|commit|review|restart|kill|tldr|message|text|\w+ mode)\b")
 CHATTER = re.compile(r"\b(guys|everyone|everybody|welcome back|subscribe|what's up|whats up)\b")
 
 
 def clean(text):
     return re.sub(r"\s+", " ", text.lower().replace("’", "'")).strip()
+
+
+def original(text, cmd):
+    """The command as it was said (capitals kept), for things like a message to send to your phone."""
+    said = re.sub(r"\s+", " ", text.replace("’", "'")).strip()
+    low = clean(text)
+    i = low.rfind(cmd) if cmd else -1
+    if i < 0 or len(said) != len(low):
+        return cmd
+    return said[i:i + len(cmd)]
 
 
 def trigger(text, armed):
