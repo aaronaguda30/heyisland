@@ -567,6 +567,8 @@ class Window(Gtk.ApplicationWindow):
 
     # ---- receiving
     def rx_save(self):
+        if self.rx_switch.get_active() and self.tg_token.get_text().strip():
+            self.tg_save()                        # a pasted but unsaved bot token: save it first
         cfg = self.app.cfg()
         phone = cfg.setdefault("phone", {})
         phone["receive"] = self.rx_switch.get_active()
@@ -584,6 +586,8 @@ class Window(Gtk.ApplicationWindow):
         def done(r):
             self.tg_bot_name = r[2]
             self.open_bot.set_sensitive(bool(r[0]))
+            if r[0] and self.tg_token.get_text().strip():
+                self._say(self.tg_result, True, r[1] + " Not saved yet: do steps 3 to 5 and press Save.")
         self._bg(self.tg_result, connect.telegram_bot, (self._key(self.tg_token, "TELEGRAM_BOT_TOKEN"),), done)
 
     def tg_find(self):
@@ -591,9 +595,12 @@ class Window(Gtk.ApplicationWindow):
                  lambda r: r[0] and self.tg_chat.set_text(r[2]))
 
     def tg_test(self):
+        def done(r):
+            if r[0] and self.tg_token.get_text().strip():
+                self._say(self.tg_result, True, r[1] + " Now press Save to keep this bot.")
         self._bg(self.tg_result, connect.telegram_send,
                  (self._key(self.tg_token, "TELEGRAM_BOT_TOKEN"), self.tg_chat.get_text(),
-                  "✅ HeyIsland is connected. \"Hey, send this to my phone\" will arrive here."))
+                  "✅ HeyIsland is connected. \"Hey, send this to my phone\" will arrive here."), done)
 
     def tg_save(self, remove=False):
         if remove:

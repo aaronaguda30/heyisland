@@ -191,6 +191,7 @@ openWakeWord "hey jarvis" ─▶ island: Listening          ▼
 - **"Keep the browser in front":** page questions read the browser window that is in front, so ask while you're on that page.
 - **App or git helper says "No project set":** say "hey, project <name>"; projects are looked up in `[dev] project_roots`.
 - **Paste doesn't work in a terminal:** terminals paste with Ctrl+Shift+V; "paste the second one" puts the item on the clipboard, so press Ctrl+Shift+V yourself.
+- **A button in the app seems to do nothing:** look in `~/.config/heyisland/app-errors.log`.
 - **Phone → laptop says the bot comes from another program:** receiving needs a bot only HeyIsland uses. In Telegram, @BotFather → /newbot, then save the new token in Connections. Sending can keep using any bot.
 - **Settings window changes not used:** HeyIsland reloads after its next command; if the file has an error, the window shows it and nothing is saved.
 

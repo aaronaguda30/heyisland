@@ -36,8 +36,10 @@ def app_running():
 def ensure_app():
     """Start the tray icon (no window) if it isn't running, so it always comes with HeyIsland."""
     if not app_running():
+        settings.CONF_DIR.mkdir(parents=True, exist_ok=True)
+        errors = open(settings.CONF_DIR / "app-errors.log", "a")      # the app's own errors, to find silent failures
         subprocess.Popen(["/usr/bin/python3", str(HERE / "app.py"), "--hidden"], stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, start_new_session=True, env={**os.environ, "DISPLAY": os.environ.get("DISPLAY", ":0")})
+                         stderr=errors, start_new_session=True, env={**os.environ, "DISPLAY": os.environ.get("DISPLAY", ":0")})
 
 
 def start():
