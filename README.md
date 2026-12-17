@@ -1,3 +1,5 @@
+<p align="center"><img src="icons/heyisland.svg" width="96" alt="HeyIsland icon"></p>
+
 # HeyIsland
 
 [![CI](https://github.com/kalyanram003/heyisland/actions/workflows/ci.yml/badge.svg)](https://github.com/kalyanram003/heyisland/actions/workflows/ci.yml)
@@ -12,7 +14,7 @@
 - **Talks like you do.** Start any sentence with **"hey"**: *"hey, pause"*, *"hey, scroll down"*, *"hey, work mode"*. "Hey Jarvis" and "Hey Island" also work. Everything else you say is ignored.
 - **Private by design.** Listening, speech detection and speech-to-text run **on your computer**. Audio is never recorded or sent anywhere. Sentences that don't start with "hey" are dropped without being logged. Your screen and pages are only sent when you ask about them ([details](#what-leaves-your-computer)).
 - **Helps with real work.** Opens your files, remembers your last 5 copies, explains the error on your screen, summarises the page you're reading, tells you what's on port 8080, starts your app and writes your commit messages.
-- **Settings without editing files.** A settings window with a text field for every option.
+- **A real app.** A window with your status, microphone level, history, everything you can say and all settings, plus a tray icon that always comes with it.
 - **No local LLM needed.** Questions go to [Groq](https://console.groq.com)'s free API, including live web search for scores, prices and news.
 - **Light.** About 1.5 GB RAM and a few percent CPU while idle. No GPU needed.
 
@@ -51,7 +53,7 @@ git clone https://github.com/kalyanram003/heyisland.git ~/heyisland
 cd ~/heyisland && ./install.sh
 ```
 
-The installer creates a Python 3.12 environment (it uses [uv](https://docs.astral.sh/uv/) if you have it), downloads the speech models (about 650 MB), adds a tray icon at login and binds **Super+J** to turn HeyIsland on or off.
+The installer creates a Python 3.12 environment (it uses [uv](https://docs.astral.sh/uv/) if you have it), downloads the speech models (about 650 MB), adds **HeyIsland to your app menu** with its icon, starts the tray icon at login and binds **Super+J** to turn HeyIsland on or off.
 
 Then add your keys to `~/.config/heyisland/secrets.env`:
 
@@ -61,15 +63,30 @@ TELEGRAM_BOT_TOKEN=...      # optional, for "send to my phone" (from @BotFather)
 TELEGRAM_CHAT_ID=...        # optional, your Telegram user id
 ```
 
-Start it with `/usr/bin/python3 ~/heyisland/toggle.py &` (or log out and in).
+Open **HeyIsland** from your app menu (or run `/usr/bin/python3 ~/heyisland/app.py &`).
+
+## The app
+
+![The HeyIsland app](assets/app.png)
+
+| Page | What's there |
+|---|---|
+| Home | On/off switch, microphone level (with a one-click fix), which keys are connected, things to try, recent commands |
+| History | What HeyIsland heard and did since it started (speech without "hey" is never logged) |
+| What you can say | Every command, searchable |
+| Settings | Every option as a text field, switch or list |
+| About | Version, privacy summary, links |
+
+Only one copy runs. Closing the window keeps the tray icon; **Quit HeyIsland** in the tray menu stops everything.
 
 ## Turning it on and off
 
-- **Tray icon:** blue means listening, grey with a slash means off. Left click toggles; right click opens settings and the log.
+- **Tray icon:** the island with a blue wave means listening; grey with a slash means off. Left click toggles; right click opens the app, settings, history or quits.
+- **The switch** on the app's Home page.
 - **Super+J** toggles it from anywhere.
 - **"hey, shut down Jarvis"** turns it off by voice.
 
-Off really means off: the microphone is closed and the memory is freed. Your choice is remembered after a restart.
+Off really means off: the microphone is closed and the memory is freed. Your choice is remembered after a restart. However HeyIsland is started (app menu, Super+J, `start.sh`, login), the tray icon comes with it.
 
 ## Settings
 
@@ -145,13 +162,16 @@ openWakeWord "hey jarvis" ─▶ island: Listening          ▼
 | `devtools.py` | App helper (ports, start/stop, last exception) and git helper |
 | `brain.py` | Answers: exchange rates, weather, Groq, web search |
 | `island.py` | The Dynamic Island pop-up (GTK 3, system Python) |
-| `toggle.py` | Tray icon and Super+J |
-| `settings_ui.py` | The settings window (GTK 3, system Python) |
+| `app.py` | The HeyIsland app: tray icon and window (GTK 3, system Python, one copy at a time) |
+| `control.py` | Start, stop and check HeyIsland; reads the history from the log |
+| `toggle.py` | Super+J (`--toggle`); kept for old autostart entries |
+| `settings_ui.py` | The settings pages (shown in the app, or on their own) |
+| `icons/` | App icon and tray icons (SVG) |
 | `settings.py` | Paths, settings and keys |
 
 ## Troubleshooting
 
-- **It never reacts:** check the tray icon is blue, and keep your microphone input around 30–40%. Higher levels distort speech, which the wake word can't recognise. The log (tray → right click → Open log) shows a wake score for each try.
+- **It never reacts:** check the app says **Listening** (or the tray icon shows the blue wave), and keep your microphone input around 30–40%. Higher levels distort speech, which the wake word can't recognise. The log (HeyIsland app → History → Open the log file) shows a wake score for each try.
 - **Island in the wrong place:** change `[island] clock_offset_from_right` in your config.
 - **Wakes up on its own:** start it with `HEYISLAND_WAKE_THRESHOLD=0.7`.
 - **"Couldn't take a screenshot":** install `scrot` (`sudo apt install scrot`).

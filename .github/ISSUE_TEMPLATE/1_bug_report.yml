@@ -30,7 +30,7 @@ body:
     id: log
     attributes:
       label: Log lines
-      description: From `~/.config/heyisland/heyisland.log` (tray icon → right click → Open log). Remove anything private.
+      description: From `~/.config/heyisland/heyisland.log` (HeyIsland app → History → Open the log file). Remove anything private.
       render: text
   - type: input
     id: distro

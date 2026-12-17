@@ -118,7 +118,7 @@ class Features:
         if m:
             page = (m.group("page") or "").strip()
             page = {"routine": "routines", "phone": "phone", "dev": "dev", "app": "app", "git": "git"}.get(page, page)
-            run("/usr/bin/python3", str(settings.HERE / "settings_ui.py"), *([page] if page else []), wait=False)
+            run("/usr/bin/python3", str(settings.HERE / "app.py"), "--settings", *([page] if page else []), wait=False)
             return "Opening HeyIsland settings."
         if re.fullmatch(r"(open|edit) (the |my )?(island |heyisland |jarvis )?(settings|config) file", t):
             run("xdg-open", str(CONFIG), wait=False)

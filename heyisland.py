@@ -31,6 +31,7 @@ from openwakeword.model import Model as WakeModel
 from openwakeword.vad import VAD
 
 import commands
+import control
 import features
 import settings
 from brain import Brain
@@ -175,6 +176,7 @@ class HeyIsland:
             if reply is None:
                 reply = commands.handle(cmd)
         except commands.Failed as e:
+            log("failed:", e)
             self.sound(self.fail)
             self.island("fail", text=str(e) or "Didn't catch that")
             return
@@ -204,4 +206,5 @@ if __name__ == "__main__":
             except commands.Failed as e:
                 print("failed:", e)
         sys.exit(0)
+    control.ensure_app()          # the tray icon always comes with HeyIsland, however it was started
     HeyIsland().run()

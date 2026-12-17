@@ -15,7 +15,7 @@ from pathlib import Path
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk  # noqa: E402
+from gi.repository import Gdk, Gtk  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import settings  # noqa: E402
@@ -119,10 +119,11 @@ class Field:
         return self.widget.get_text()
 
 
-class SettingsWindow(Gtk.Window):
-    def __init__(self):
-        super().__init__(title="HeyIsland settings", default_width=860, default_height=640)
-        self.set_icon_from_file(str(settings.HERE / "icons" / "heyisland-on.svg"))
+class SettingsPanel(Gtk.Box):
+    """All settings pages with a Save bar. Used by the HeyIsland app window and SettingsWindow."""
+
+    def __init__(self, extra_buttons=()):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.notes, self.about = settings.example_notes()
         self.data = merged()
         self.fields = {}                        # (section, key) -> Field
@@ -135,7 +136,7 @@ class SettingsWindow(Gtk.Window):
             .about { opacity: 0.8; margin-bottom: 8px; }
             .page-title { font-size: 1.4em; font-weight: bold; }
         """)
-        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, hexpand=True, vexpand=True)
         side = Gtk.StackSidebar(stack=self.stack, width_request=170)
@@ -152,21 +153,25 @@ class SettingsWindow(Gtk.Window):
         raw = Gtk.Button(label="Edit the file")
         raw.set_tooltip_text(str(settings.CONFIG))
         raw.connect("clicked", lambda *_: subprocess.Popen(["xdg-open", str(settings.CONFIG)]))
-        close = Gtk.Button(label="Close")
-        close.connect("clicked", lambda *_: self.close())
         bar = Gtk.Box(spacing=8, margin=10)
-        for w in (self.status, raw, close, save):
+        for w in (self.status, raw, *extra_buttons, save):
             bar.pack_start(w, w is self.status, True, 0)
 
         body = Gtk.Box()
         body.pack_start(side, False, False, 0)
         body.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL), False, False, 0)
         body.pack_start(self.stack, True, True, 0)
-        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        outer.pack_start(body, True, True, 0)
-        outer.pack_start(Gtk.Separator(), False, False, 0)
-        outer.pack_start(bar, False, False, 0)
-        self.add(outer)
+        self.pack_start(body, True, True, 0)
+        self.pack_start(Gtk.Separator(), False, False, 0)
+        self.pack_start(bar, False, False, 0)
+
+    def show_page(self, want):
+        want = (want or "").lower()
+        for sec, title in TITLES.items():
+            if want in (sec, title.lower(), title.lower().split()[0]) and self.stack.get_child_by_name(sec):
+                self.stack.set_visible_child_name(sec)
+                return True
+        return False
 
     # ------------------------------------------------------------------ pages
     def _page(self, title, about):
@@ -291,16 +296,24 @@ class SettingsWindow(Gtk.Window):
         self.status.set_markup(f"<span foreground='{'#e5534b' if error else '#3fb950'}'>{text}</span>")
 
 
+class SettingsWindow(Gtk.Window):
+    """The settings on their own (the HeyIsland app shows the same panel as a page)."""
+
+    def __init__(self):
+        super().__init__(title="HeyIsland settings", default_width=860, default_height=640)
+        self.set_icon_from_file(str(settings.HERE / "icons" / "heyisland.svg"))
+        close = Gtk.Button(label="Close")
+        close.connect("clicked", lambda *_: self.close())
+        self.panel = SettingsPanel([close])
+        self.add(self.panel)
+
+
 def main():
     win = SettingsWindow()
     win.connect("destroy", Gtk.main_quit)
     win.show_all()
     if len(sys.argv) > 1:                       # e.g. "git" opens the Git helper page
-        want = sys.argv[1].lower()
-        for sec, title in TITLES.items():
-            if want in (sec, title.lower(), title.lower().split()[0]) and win.stack.get_child_by_name(sec):
-                win.stack.set_visible_child_name(sec)
-                break
+        win.panel.show_page(sys.argv[1])
     Gtk.main()
 
 

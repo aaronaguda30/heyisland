@@ -62,17 +62,35 @@ fi
 chmod 600 "$CONF/config.toml" "$CONF/secrets.env"
 echo "Edit $CONF/secrets.env (keys) and $CONF/config.toml (routines, sites, projects)."
 
-say "5/6 Start at login (tray icon)"
-mkdir -p "$HOME/.config/autostart"
+say "5/6 App menu, icon and start at login"
+ICONS="$HOME/.local/share/icons/hicolor"
+mkdir -p "$ICONS/scalable/apps" "$HOME/.local/share/applications" "$HOME/.config/autostart"
+cp icons/heyisland.svg "$ICONS/scalable/apps/heyisland.svg"
+command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t "$ICONS" 2>/dev/null
+cat > "$HOME/.local/share/applications/heyisland.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=HeyIsland
+GenericName=Voice assistant
+Comment=Say "hey..." to control your laptop; answers appear in a Dynamic Island
+Exec=/usr/bin/python3 $DIR/app.py
+Icon=heyisland
+Terminal=false
+Categories=Utility;Accessibility;
+Keywords=voice;assistant;jarvis;island;speech;
+StartupWMClass=heyisland
+EOF
 cat > "$HOME/.config/autostart/heyisland.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=HeyIsland
-Comment=Voice assistant tray toggle (starts HeyIsland if it was left on)
-Exec=sh -c "sleep 8; /usr/bin/python3 $DIR/toggle.py"
+Comment=HeyIsland tray icon (turns HeyIsland on if you left it on)
+Exec=sh -c "sleep 8; /usr/bin/python3 $DIR/app.py --hidden"
+Icon=heyisland
 X-GNOME-Autostart-enabled=true
 EOF
-echo "ok"
+command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q "$HOME/.local/share/applications" 2>/dev/null
+echo "ok: HeyIsland is in your app menu"
 
 say "6/6 Super+J shortcut (Xfce only)"
 if command -v xfconf-query >/dev/null 2>&1; then
@@ -87,4 +105,4 @@ else
     echo "Not Xfce: bind '/usr/bin/python3 $DIR/toggle.py --toggle' to a key in your desktop's settings."
 fi
 
-say "Done. Start it now with:  /usr/bin/python3 $DIR/toggle.py &"
+say "Done. Open HeyIsland from your app menu, or run:  /usr/bin/python3 $DIR/app.py &"

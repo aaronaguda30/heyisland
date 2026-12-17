@@ -91,6 +91,8 @@ By contributing you agree that your work is released under the [MIT License](LIC
 | `devtools.py` | App helper and git helper (never pushes) |
 | `brain.py` | Answers: exchange rates, weather, Groq, web search |
 | `island.py` | The Dynamic Island pop-up (GTK 3, runs with the system Python) |
-| `toggle.py` | Tray icon and the on/off shortcut |
+| `app.py` | The app window and tray icon; add a page here for new screens |
+| `control.py` | Start/stop/check HeyIsland and read history (standard library only) |
+| `toggle.py` | Super+J (`--toggle`) |
 | `settings_ui.py` | Settings window; built from config.example.toml, so a new option there shows up automatically |
 | `settings.py` | Paths, config and keys |

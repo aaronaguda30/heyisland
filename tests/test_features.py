@@ -110,4 +110,4 @@ def test_settings_saved_elsewhere_are_picked_up(feat, monkeypatch, tmp_path):
 
 def test_open_settings_opens_the_window(feat, calls):
     assert feat.handle("open git settings", "KEY") == "Opening HeyIsland settings."
-    assert calls[-1][0] == "/usr/bin/python3" and calls[-1][1].endswith("settings_ui.py") and calls[-1][2] == "git"
+    assert calls[-1][0] == "/usr/bin/python3" and calls[-1][1].endswith("app.py") and calls[-1][2:] == ("--settings", "git")
