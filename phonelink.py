@@ -10,7 +10,7 @@ Safety:
 - Only messages from YOUR chat (TELEGRAM_CHAT_ID) are accepted; anything else is ignored, unread.
 - Received files are only saved, never opened or run.
 - It only listens on a bot that is HeyIsland's own (key saved in secrets.env or the environment).
-  A bot shared with another program (e.g. Hermes Agent) is refused: Telegram lets one program
+  A bot shared with another program (an AI agent, say) is refused: Telegram lets one program
   receive per bot, and listening would take that program's messages.
 
 Standard library only: it runs in the tray app (system Python), so it works while the mic is off.
@@ -56,8 +56,13 @@ def unique(path):
     return path.with_name(f"{path.stem} {time.time_ns()}{path.suffix}")
 
 
-def record(item):
+def record(item, keep=1000):
     settings.CONF_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        if RECEIVED.stat().st_size > 1_000_000:          # keep the newest entries; the files themselves stay
+            RECEIVED.write_text("\n".join(RECEIVED.read_text().splitlines()[-keep:]) + "\n")
+    except OSError:
+        pass
     with RECEIVED.open("a") as fh:
         fh.write(json.dumps(item, ensure_ascii=False) + "\n")
     os.chmod(RECEIVED, 0o600)

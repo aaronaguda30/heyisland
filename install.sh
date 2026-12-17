@@ -72,7 +72,7 @@ cat > "$HOME/.local/share/applications/heyisland.desktop" <<EOF
 Type=Application
 Name=HeyIsland
 GenericName=Voice assistant
-Comment=Say "hey..." to control your laptop; answers appear in a Dynamic Island
+Comment=Say "hey..." to control your laptop; answers appear in an island pop-up
 Exec=/usr/bin/python3 $DIR/app.py
 Icon=heyisland
 Terminal=false

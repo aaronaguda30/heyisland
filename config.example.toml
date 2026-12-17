@@ -14,10 +14,10 @@ currency_symbol = "$"
 # ---------------------------------------------------------------------------
 # KEYS: GROQ_API_KEY (answers) and TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID (phone).
 # Put them in environment variables or in ~/.config/heyisland/secrets.env.
-# You can also point at an existing env file, e.g. Hermes Agent's.
+# You can also point at an existing env file another app already uses.
 # ---------------------------------------------------------------------------
 [secrets]
-extra_env_files = []            # e.g. ["~/.hermes/.env"]
+extra_env_files = []            # e.g. ["~/.myagent/.env"]
 
 # ---------------------------------------------------------------------------
 # MODELS: which Groq models answer. Easiest to change in the HeyIsland app

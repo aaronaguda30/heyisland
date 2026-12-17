@@ -7,7 +7,7 @@ Keys are read, in order, from:
   1. environment variables (GROQ_API_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID)
   2. ~/.config/heyisland/secrets.env   (KEY=value lines, keep it private: chmod 600)
   3. any extra file listed in config.toml -> [secrets] extra_env_files
-     (for example ~/.hermes/.env if you already use Hermes Agent)
+     (for example another app's .env file)
 """
 import os
 import shutil

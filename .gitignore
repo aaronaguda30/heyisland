@@ -13,3 +13,5 @@ config.toml
 notes.md
 reminders.json
 enabled
+received.jsonl
+welcomed

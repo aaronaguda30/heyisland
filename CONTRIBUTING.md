@@ -91,7 +91,7 @@ By contributing you agree that your work is released under the [MIT License](LIC
 | `look.py` | Screen and web-page questions |
 | `devtools.py` | App helper and git helper (never pushes) |
 | `brain.py` | Answers: exchange rates, weather, Groq, web search |
-| `island.py` | The Dynamic Island pop-up (GTK 3, runs with the system Python) |
+| `island.py` | The island pop-up from the taskbar clock (GTK 3, runs with the system Python) |
 | `app.py` | The app window and tray icon; add a page here for new screens |
 | `control.py` | Start/stop/check HeyIsland and read history (standard library only) |
 | `compose.py` | Message box for the phone (system Python, GTK; prints JSON) |

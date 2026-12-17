@@ -469,7 +469,7 @@ class Window(Gtk.ApplicationWindow):
                   "the microphone is off.", "muted", wrap=True),
             self.rx_status, frow,
             label("Needs a bot that only HeyIsland uses: Telegram lets one program receive per bot, so a bot shared "
-                  "with Hermes Agent or another app is refused.", "small", "muted", wrap=True)), False, False, 0)
+                  "with another app (like an AI agent) is refused.", "small", "muted", wrap=True)), False, False, 0)
         self.connections_refresh()
         return scroll
 

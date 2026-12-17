@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""HeyIsland pop-up: a Dynamic Island style pill that grows out of the taskbar clock.
+"""HeyIsland pop-up: an island-shaped pill that grows out of the taskbar clock.
 
 Runs with the system Python (it needs GTK). HeyIsland sends it one JSON message per
 state change over a local Unix socket:

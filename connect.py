@@ -77,7 +77,7 @@ def telegram_find_chat(token):
     """(ok, message, chat id): the chat of the newest message sent to the bot."""
     code, body = _tg(token, "getUpdates", {"timeout": 0, "allowed_updates": ["message"]})
     if code == 409:
-        return False, ("Another program is using this bot (Hermes Agent, for example). Type your chat id instead: "
+        return False, ("Another program is using this bot (another app or AI agent). Type your chat id instead: "
                        "message @userinfobot on Telegram to see it."), ""
     if code != 200 or not body.get("ok"):
         return False, body.get("description") or "Couldn't reach Telegram.", ""

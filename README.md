@@ -7,7 +7,7 @@
 [![Good first issues](https://img.shields.io/github/issues/kalyanram003/heyisland/good%20first%20issue?label=good%20first%20issues&color=7057ff)](https://github.com/kalyanram003/heyisland/labels/good%20first%20issue)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-**A private, always-listening voice assistant for the Linux desktop.** Say *"hey, open YouTube"* or *"hey, what's the gold rate?"* and the answer grows out of your taskbar clock like a Dynamic Island.
+**A private, always-listening voice assistant for the Linux desktop.** Say *"hey, open YouTube"* or *"hey, what's the gold rate?"* and the answer grows out of your taskbar clock in a small island-shaped pop-up.
 
 ![Answer in the island](assets/answer.png)
 
@@ -46,7 +46,7 @@
 
 ## Install
 
-Tested on Linux Mint 22 / Xfce (X11). The island and tray icon need GTK 3 and XApp.
+Tested on Linux Mint 22 / Xfce. **Needs an X11 session** (Wayland isn't supported yet: typing keys, reading the active window and screenshots use X11 tools). The island and tray icon need GTK 3 and XApp.
 
 ```sh
 sudo apt install xdotool wmctrl playerctl xclip scrot pulseaudio-utils libnotify-bin libportaudio2 python3-gi gir1.2-xapp-1.0
@@ -172,7 +172,7 @@ openWakeWord "hey jarvis" ─▶ island: Listening          ▼
 | `look.py` | Questions about your screen and the open web page |
 | `devtools.py` | App helper (ports, start/stop, last exception) and git helper |
 | `brain.py` | Answers: exchange rates, weather, Groq, web search |
-| `island.py` | The Dynamic Island pop-up (GTK 3, system Python) |
+| `island.py` | The island pop-up that grows out of the taskbar clock (GTK 3, system Python) |
 | `app.py` | The HeyIsland app: tray icon and window (GTK 3, system Python, one copy at a time) |
 | `control.py` | Start, stop and check HeyIsland; reads the history from the log |
 | `compose.py` | The box to type a message for your phone (and attach files) |
@@ -203,3 +203,5 @@ Contributions are welcome, especially support for more desktops (GNOME, KDE, Way
 ## License
 
 MIT. Speech models are downloaded at install time and keep their own licenses: [openWakeWord](https://github.com/dscripka/openWakeWord) (Apache 2.0 code, CC BY-NC-SA 4.0 pre-trained models), [Silero VAD](https://github.com/snakers4/silero-vad) (MIT), and [Whisper](https://github.com/openai/whisper) via [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT).
+
+**About the wake word model:** the "hey jarvis" model that `install.sh` downloads from openWakeWord is licensed CC BY-NC-SA 4.0, which means **non-commercial use only**. HeyIsland doesn't ship it in this repository; it's downloaded on your computer. Personal use is fine. If you build something commercial on HeyIsland, train your own wake word model (openWakeWord shows how) and use it instead.
