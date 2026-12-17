@@ -320,7 +320,7 @@ def test_reminders_are_saved_all_or_nothing(feat, monkeypatch):
 def test_build_timeout_stops_the_whole_build(feat, tmp_path, monkeypatch):
     import os as _os
     monkeypatch.setattr(F, "LAST_RUN", tmp_path / "last_run.log")
-    feat.cfg["dev"] = {"timeout_minutes": 0.02}              # about one second
+    feat.cfg["dev"] = {"timeout_minutes": 0.08}              # about 5 s: a login shell can be slow to start on CI
     pidfile = tmp_path / "child.pid"
     feat._dev_job("run the tests", f"sleep 60 & echo $! > {pidfile}; wait", tmp_path)
     child = int(pidfile.read_text())
