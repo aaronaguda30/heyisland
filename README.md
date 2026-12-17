@@ -9,6 +9,9 @@
 
 **A private, always-listening voice assistant for the Linux desktop.** Say *"hey, open YouTube"* or *"hey, what's the gold rate?"* and the answer grows out of your taskbar clock in a small island-shaped pop-up.
 
+<p align="center"><a href="https://github.com/kalyanram003/heyisland/releases/download/v0.3.0/heyisland-film.mp4"><img src="assets/demo.gif" width="800" alt="HeyIsland demo: you say hey, pause, then hey, open YouTube, then hey, explain black holes, and each answer grows out of the taskbar clock"></a></p>
+<p align="center"><a href="https://github.com/kalyanram003/heyisland/releases/download/v0.3.0/heyisland-film.mp4"><b>Watch the 1-minute film (with music)</b></a></p>
+
 ![Answer in the island](assets/answer.png)
 
 - **Talks like you do.** Start any sentence with **"hey"**: *"hey, pause"*, *"hey, scroll down"*, *"hey, work mode"*. "Hey Jarvis" and "Hey Island" also work. Everything else you say is ignored.
