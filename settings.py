@@ -78,3 +78,91 @@ def enabled():
 def set_enabled(on):
     CONF_DIR.mkdir(parents=True, exist_ok=True)
     ENABLED.write_text("on\n" if on else "off\n")
+
+
+# ---------------------------------------------------------------------------- writing settings
+MAP_SECTIONS = ("sites", "apps", "dev.commands")     # free-form "name = value" tables
+
+
+def _key(k):
+    import json
+    import re
+    return k if re.fullmatch(r"[A-Za-z0-9_-]+", k) else json.dumps(k)
+
+
+def _value(v):
+    import json
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return repr(v)
+    if isinstance(v, str):
+        return json.dumps(v, ensure_ascii=False)
+    if isinstance(v, list):
+        return "[" + ", ".join(_value(x) for x in v) + "]"
+    raise TypeError(f"Can't write {type(v).__name__} to the settings file")
+
+
+def dump_toml(data, header=""):
+    """Write a settings dict as TOML (tables of scalars, lists and sub-tables)."""
+    out = [header.rstrip() + "\n"] if header else []
+
+    def table(name, d):
+        scalars = {k: v for k, v in d.items() if not isinstance(v, dict)}
+        out.append(f"\n[{name}]\n")
+        out.extend(f"{_key(k)} = {_value(v)}\n" for k, v in scalars.items())
+        for k, v in d.items():
+            if isinstance(v, dict):
+                table(f"{name}.{_key(k)}", v)
+
+    for k, v in data.items():
+        if isinstance(v, dict):
+            table(_key(k), v)
+        else:
+            out.insert(1 if header else 0, f"{_key(k)} = {_value(v)}\n")
+    return "".join(out).lstrip("\n")
+
+
+def save_config(data):
+    """Back up config.toml, write the new settings (private to you) and check they read back the same."""
+    text = dump_toml(data, "# HeyIsland settings, saved by the settings window.\n"
+                           "# Every option is explained in config.example.toml in the HeyIsland folder.")
+    if tomllib.loads(text) != data:
+        raise ValueError("The settings could not be written safely; nothing was changed.")
+    CONF_DIR.mkdir(parents=True, exist_ok=True)
+    if CONFIG.exists():
+        shutil.copy(CONFIG, CONFIG.with_suffix(".toml.bak"))
+    tmp = CONFIG.with_suffix(".toml.tmp")
+    tmp.write_text(text)
+    tmp.chmod(0o600)
+    tmp.replace(CONFIG)
+
+
+def example_notes():
+    """{(section, key): comment} and {section: description} from config.example.toml."""
+    import re
+    notes, about, section, block = {}, {}, "", []
+    try:
+        lines = EXAMPLE.read_text().splitlines()
+    except OSError:
+        return notes, about
+    for line in lines:
+        s = line.strip()
+        m = re.fullmatch(r"\[([^\]]+)\]", s)
+        if m:
+            section = m.group(1)
+            text = " ".join(b for b in block if not set(b) <= set("-")).strip()
+            text = re.sub(r"^[A-Z][A-Z ]+:\s*", "", text)
+            if text:
+                about[section] = text
+            block = []
+        elif s.startswith("#"):
+            block.append(s.lstrip("#").strip())
+        elif "=" in s:
+            block = []
+            k, rest = s.split("=", 1)
+            if "#" in rest and not rest.strip().startswith(('"', "[")) or re.search(r'["\]]\s+#', rest):
+                notes[(section, k.strip().strip('"'))] = rest.rsplit("#", 1)[1].strip()
+        else:
+            block = []
+    return notes, about

@@ -40,7 +40,7 @@ class Toggle:
         log = Gtk.MenuItem(label="Open log")
         log.connect("activate", lambda *_: subprocess.Popen(["xdg-open", str(settings.LOG)]))
         conf = Gtk.MenuItem(label="Open settings")
-        conf.connect("activate", lambda *_: subprocess.Popen(["xdg-open", str(settings.CONFIG)]))
+        conf.connect("activate", lambda *_: subprocess.Popen(["/usr/bin/python3", str(settings.HERE / "settings_ui.py")]))
         for it in (self.item, conf, log):
             self.menu.append(it)
         self.menu.show_all()

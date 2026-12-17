@@ -72,7 +72,20 @@ class Features:
         self.devtools.configure(self.cfg)
         self.project = self.cfg.get("dev", {}).get("project", "")
         self.tg_token, self.tg_chat = self._telegram()
+        self._cfg_mtime = self._mtime()
         return "Settings reloaded."
+
+    @staticmethod
+    def _mtime():
+        try:
+            return CONFIG.stat().st_mtime
+        except OSError:
+            return 0
+
+    def _reload_if_changed(self):
+        """Pick up changes saved in the settings window without "reload settings"."""
+        if self._mtime() != getattr(self, "_cfg_mtime", None):
+            self.reload()
 
     def _telegram(self):
         token = settings.secret("TELEGRAM_BOT_TOKEN", self.cfg)
@@ -84,6 +97,7 @@ class Features:
     # ------------------------------------------------------------------ entry
     def handle(self, text, brain_key):
         self.key = brain_key
+        self._reload_if_changed()
         t = re.sub(r"[^\w\s:'.,-]", "", text.lower()).strip(" .,")
         t = re.sub(r"^(please |can you |could you )", "", t)
         for fn in (self.settings, self.routines, self.phone, self.look, self.selection, self.dev, self.tools,
@@ -99,9 +113,16 @@ class Features:
             if msg.startswith("Settings error"):
                 raise Failed(msg)
             return msg
-        if re.fullmatch(r"(open|edit) (the )?(island |heyisland |jarvis )?(settings|config)", t):
-            run("xdg-open", str(CONFIG), wait=False)
+        m = re.fullmatch(r"(?:open|edit|show) (?:the |my )?(?:island |heyisland |jarvis )?(?P<page>[a-z]+(?: [a-z]+)? )?"
+                         r"(?:settings|config)(?: window)?", t)
+        if m:
+            page = (m.group("page") or "").strip()
+            page = {"routine": "routines", "phone": "phone", "dev": "dev", "app": "app", "git": "git"}.get(page, page)
+            run("/usr/bin/python3", str(settings.HERE / "settings_ui.py"), *([page] if page else []), wait=False)
             return "Opening HeyIsland settings."
+        if re.fullmatch(r"(open|edit) (the |my )?(island |heyisland |jarvis )?(settings|config) file", t):
+            run("xdg-open", str(CONFIG), wait=False)
+            return "Opening the settings file."
         return None
 
     # ------------------------------------------------------------------ routines

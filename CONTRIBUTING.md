@@ -89,4 +89,5 @@ By contributing you agree that your work is released under the [MIT License](LIC
 | `brain.py` | Answers: exchange rates, weather, Groq, web search |
 | `island.py` | The Dynamic Island pop-up (GTK 3, runs with the system Python) |
 | `toggle.py` | Tray icon and the on/off shortcut |
+| `settings_ui.py` | Settings window; built from config.example.toml, so a new option there shows up automatically |
 | `settings.py` | Paths, config and keys |

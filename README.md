@@ -80,7 +80,7 @@ Everything personal lives in `~/.config/heyisland/`, never in this folder:
 | `notes.md`, `reminders.json` | Your notes and reminders |
 | `heyisland.log`, `last_run.log` | Local logs |
 
-After editing, say **"hey, reload settings"**.
+**Settings window:** tray menu → *Open settings*, or say **"hey, open settings"** ("hey, open git settings" jumps to that page). Every option is a text field, switch or list, with the explanation from [config.example.toml](config.example.toml) under it. Saving keeps the old file as `config.toml.bak`, and HeyIsland picks the change up on your next command. You can still edit the file by hand ("hey, open the settings file") and say **"hey, reload settings"**.
 
 **Routine example:**
 
@@ -141,6 +141,7 @@ openWakeWord "hey jarvis" ─▶ island: Listening          ▼
 | `brain.py` | Answers: exchange rates, weather, Groq, web search |
 | `island.py` | The Dynamic Island pop-up (GTK 3, system Python) |
 | `toggle.py` | Tray icon and Super+J |
+| `settings_ui.py` | The settings window (GTK 3, system Python) |
 | `settings.py` | Paths, settings and keys |
 
 ## Troubleshooting

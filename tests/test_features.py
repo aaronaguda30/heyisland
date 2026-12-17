@@ -1,4 +1,5 @@
 import time
+import tomllib
 
 import pytest
 
@@ -91,3 +92,22 @@ def test_build_summaries(out, code, summary):
 
 def test_dev_commands_only_run_when_listed(feat):
     assert feat.handle("rm -rf everything", "KEY") is None
+
+
+def test_settings_saved_elsewhere_are_picked_up(feat, monkeypatch, tmp_path):
+    conf = tmp_path / "config.toml"
+    conf.write_text('[sites]\nmysite = "https://example.org"\n')
+    monkeypatch.setattr(F, "CONFIG", conf)
+    monkeypatch.setattr(F.settings, "load_config", lambda: tomllib.loads(conf.read_text()))
+    feat.handle("what time is it", "KEY")
+    assert F.commands.SITES["mysite"] == "https://example.org"
+    conf.write_text('[sites]\nmysite = "https://example.net"\n')
+    import os
+    os.utime(conf, (1, 1))
+    feat.handle("what time is it", "KEY")
+    assert F.commands.SITES["mysite"] == "https://example.net"
+
+
+def test_open_settings_opens_the_window(feat, calls):
+    assert feat.handle("open git settings", "KEY") == "Opening HeyIsland settings."
+    assert calls[-1][0] == "/usr/bin/python3" and calls[-1][1].endswith("settings_ui.py") and calls[-1][2] == "git"
