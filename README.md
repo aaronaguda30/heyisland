@@ -10,7 +10,9 @@
 ![Answer in the island](assets/answer.png)
 
 - **Talks like you do.** Start any sentence with **"hey"**: *"hey, pause"*, *"hey, scroll down"*, *"hey, work mode"*. "Hey Jarvis" and "Hey Island" also work. Everything else you say is ignored.
-- **Private by design.** Listening, speech detection and speech-to-text run **on your computer**. Audio is never recorded or sent anywhere. Sentences that don't start with "hey" are dropped without being logged.
+- **Private by design.** Listening, speech detection and speech-to-text run **on your computer**. Audio is never recorded or sent anywhere. Sentences that don't start with "hey" are dropped without being logged. Your screen and pages are only sent when you ask about them ([details](#what-leaves-your-computer)).
+- **Helps with real work.** Opens your files, remembers your last 5 copies, explains the error on your screen, summarises the page you're reading, tells you what's on port 8080, starts your app and writes your commit messages.
+- **Settings without editing files.** A settings window with a text field for every option.
 - **No local LLM needed.** Questions go to [Groq](https://console.groq.com)'s free API, including live web search for scores, prices and news.
 - **Light.** About 1.5 GB RAM and a few percent CPU while idle. No GPU needed.
 
@@ -75,7 +77,9 @@ Everything personal lives in `~/.config/heyisland/`, never in this folder:
 
 | File | What |
 |---|---|
-| `config.toml` | Your name, country and currency, browser, sites, apps, **routines**, **dev commands**, phone. See [config.example.toml](config.example.toml). |
+| `config.toml` | Your name, country and currency, browser, sites, apps, **routines**, **dev commands**, app and git helpers, files, clipboard, screen, pages, phone. See [config.example.toml](config.example.toml). |
+| `config.toml.bak` | The previous settings, kept each time the settings window saves |
+| `app.log` | Output of the app started with "hey, start the app" |
 | `secrets.env` | Your keys (chmod 600) |
 | `notes.md`, `reminders.json` | Your notes and reminders |
 | `heyisland.log`, `last_run.log` | Local logs |
@@ -121,7 +125,8 @@ mic ─▶ Silero VAD ─▶ sentence ─▶ Whisper base.en ─▶ starts with 
 openWakeWord "hey jarvis" ─▶ island: Listening          ▼
                                               Whisper small.en (accurate)
                                                         │
-                    features (routines, selection, dev, reminders, notes, phone)
+      features (routines, screen and page, selection, dev, app and git, reminders,
+                notes, clipboard, files, phone)
                                      ▼ not matched
                     commands (media, browser, apps, YouTube)  ─ instant, offline
                                      ▼ not matched
@@ -133,7 +138,7 @@ openWakeWord "hey jarvis" ─▶ island: Listening          ▼
 | `heyisland.py` | Microphone, wake word, speech-to-text, main loop |
 | `triggers.py` | Which sentences count ("hey …") |
 | `commands.py` | Instant offline commands |
-| `features.py` | Routines, selected text, dev commands, reminders, notes, phone |
+| `features.py` | Routes add-on commands; routines, selected text, dev commands, reminders, notes, phone |
 | `files.py` | Find and open files by voice |
 | `clipboard.py` | Clipboard history (memory only) |
 | `look.py` | Questions about your screen and the open web page |
@@ -149,6 +154,11 @@ openWakeWord "hey jarvis" ─▶ island: Listening          ▼
 - **It never reacts:** check the tray icon is blue, and keep your microphone input around 30–40%. Higher levels distort speech, which the wake word can't recognise. The log (tray → right click → Open log) shows a wake score for each try.
 - **Island in the wrong place:** change `[island] clock_offset_from_right` in your config.
 - **Wakes up on its own:** start it with `HEYISLAND_WAKE_THRESHOLD=0.7`.
+- **"Couldn't take a screenshot":** install `scrot` (`sudo apt install scrot`).
+- **"Keep the browser in front":** page questions read the browser window that is in front, so ask while you're on that page.
+- **App or git helper says "No project set":** say "hey, project <name>"; projects are looked up in `[dev] project_roots`.
+- **Paste doesn't work in a terminal:** terminals paste with Ctrl+Shift+V; "paste the second one" puts the item on the clipboard, so press Ctrl+Shift+V yourself.
+- **Settings window changes not used:** HeyIsland reloads after its next command; if the file has an error, the window shows it and nothing is saved.
 
 ## Contributing
 

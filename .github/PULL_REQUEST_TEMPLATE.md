@@ -17,3 +17,5 @@ Closes #
 - [ ] Nothing new leaves the computer, **or** it is documented in the README's "What leaves your computer" table
 - [ ] No keys, tokens, personal paths or personal data in code, tests, screenshots or commit messages
 - [ ] Personal settings stay in `~/.config/heyisland/`, with new options added to `config.example.toml`
+- [ ] Screenshots, page text, diffs, clipboard items or file names are only sent for a request clearly about them, and are never written to disk or logs
+- [ ] Voice can't launch programs, push code or stop other users' processes

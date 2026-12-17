@@ -18,6 +18,8 @@ For bigger changes (a new dependency, a new service, a new file), **open an issu
 - **Audio never leaves the computer** and is never written to disk.
 - **Sentences without the trigger are dropped and never logged.**
 - Anything new that sends data off the computer must be **opt-in or clearly necessary**, use a **free service without an account where possible**, and be added to the *What leaves your computer* table in the README.
+- **Screenshots, page text, diffs and selected text are sent only for a request that is clearly about them**, and screenshots are deleted right after sending.
+- **Clipboard history and file searches stay in memory.** Never write them to disk or logs.
 - **No telemetry, analytics or crash reporting**, ever.
 - **No keys, tokens, personal paths or personal data** in code, tests, screenshots, logs you paste, or commit messages. Personal settings belong in `~/.config/heyisland/`, never in the repo.
 
@@ -25,6 +27,7 @@ For bigger changes (a new dependency, a new service, a new file), **open an issu
 
 - Voice must never run arbitrary shell commands. New actions are either fixed commands in code, or listed by the user in `config.toml` (like `[dev.commands]`).
 - Actions that delete, send or pay for something need an explicit phrase. They must never come from a guessed or partial match.
+- Files that are programs or scripts are never opened by voice (their folder opens instead). Git actions never push, and committing stays off unless the user turns on `[git] allow_commit`. Stopping programs (`free port 8080`) only touches the user's own processes.
 
 ### 3. Lightweight
 
@@ -36,7 +39,7 @@ For bigger changes (a new dependency, a new service, a new file), **open an issu
 - Python 3.12+, formatted and linted with **ruff** (`ruff check .`; configured in `pyproject.toml`).
 - Small functions with a docstring that says *why* when it isn't obvious.
 - User-facing text is short, plain and friendly: it appears in a tiny pop-up.
-- New settings get a commented entry in `config.example.toml`.
+- New settings get an entry in `config.example.toml` with a short `# note` after the value and a comment block above a new section. The settings window shows both, so a new option needs no UI code.
 
 ### 5. Tests
 
@@ -81,7 +84,7 @@ By contributing you agree that your work is released under the [MIT License](LIC
 | `heyisland.py` | Microphone, wake word, speech-to-text, main loop |
 | `triggers.py` | Which sentences count ("hey …"); pure and well tested |
 | `commands.py` | Instant offline commands: media, browser, apps, YouTube |
-| `features.py` | Routines, selected text, dev commands, reminders, notes, phone |
+| `features.py` | Routes add-on commands; routines, selected text, dev commands, reminders, notes, phone |
 | `files.py` | Find and open files by voice (no index, nothing stored) |
 | `clipboard.py` | Clipboard history, memory only |
 | `look.py` | Screen and web-page questions |
