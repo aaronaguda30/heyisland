@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d2a5c"/>
+      <stop offset="0.55" stop-color="#1958d8"/>
+      <stop offset="1" stop-color="#2fb5ff"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="45%" r="50%">
+      <stop offset="0" stop-color="#7fe7ff" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#7fe7ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b9f6ff"/>
+      <stop offset="1" stop-color="#3fc3ff"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="232" height="232" rx="58" fill="url(#bg)"/>
+  <ellipse cx="128" cy="116" rx="104" ry="70" fill="url(#glow)"/>
+  <!-- the island -->
+  <rect x="44" y="86" width="168" height="64" rx="32" fill="#04070d"/>
+  <rect x="44.5" y="86.5" width="167" height="63" rx="31.5" fill="none" stroke="#ffffff" stroke-opacity="0.14"/>
+  <!-- voice wave -->
+  <rect x="78"  y="109" width="10" height="18" rx="5" fill="url(#bar)"/>
+  <rect x="96"  y="99"  width="10" height="38" rx="5" fill="url(#bar)"/>
+  <rect x="114" y="104" width="10" height="28" rx="5" fill="url(#bar)"/>
+  <rect x="132" y="95"  width="10" height="46" rx="5" fill="url(#bar)"/>
+  <rect x="150" y="106" width="10" height="24" rx="5" fill="url(#bar)"/>
+  <circle cx="186" cy="118" r="7" fill="#3fdc7f"/>
+  <!-- the sea under the island -->
+  <path d="M40 186 q22 -14 44 0 t44 0 t44 0 t44 0" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="8" stroke-linecap="round"/>
+  <path d="M62 210 q22 -12 44 0 t44 0 t44 0" fill="none" stroke="#ffffff" stroke-opacity="0.28" stroke-width="7" stroke-linecap="round"/>
+</svg>
