@@ -176,9 +176,16 @@ max_diff_chars = 12000          # bigger diffs are cut (Groq free plan: 8,000 to
 allow_commit = false            # true lets "hey, commit it" commit the STAGED changes with the last message
 
 # ---------------------------------------------------------------------------
-# PHONE: "hey, send this to my phone", reminders and long builds go to Telegram.
-# Needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID (see KEYS above).
+# PHONE: laptop -> phone: "hey, send this / a screenshot / my resume to my phone",
+# reminders and long builds. Phone -> laptop: send your bot text, links, photos,
+# videos, voice notes or files and they're saved in the inbox folder.
+# Set it up in the HeyIsland app (Connections). Receiving needs a bot that only
+# HeyIsland uses, and only accepts messages from your own chat.
 # ---------------------------------------------------------------------------
 [phone]
 enabled = true
 reminders_to_phone = true
+receive = false                 # listen for messages from your phone (needs HeyIsland's own bot)
+inbox = "~/Island Files"        # where things from your phone are saved
+reply_on_phone = true           # the bot answers "Saved" so you know it arrived
+copy_text_to_clipboard = true   # text and links from your phone are ready to paste

@@ -55,11 +55,11 @@ def groq_check(key):
 
 
 # ---------------------------------------------------------------------------- Telegram
-def _tg(token, method, data=None):
+def _tg(token, method, data=None, timeout=12):
     token = (token or "").strip()
     if not token or ":" not in token:
         return 0, {"description": "That doesn't look like a bot token (it has a colon, like 123456:ABC...)."}
-    return _get(TELEGRAM.format(token=urllib.parse.quote(token, safe=":"), method=method), data=data)
+    return _get(TELEGRAM.format(token=urllib.parse.quote(token, safe=":"), method=method), data=data, timeout=timeout)
 
 
 def telegram_bot(token):

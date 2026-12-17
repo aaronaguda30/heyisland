@@ -25,6 +25,7 @@ from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, XApp  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import connect  # noqa: E402
 import control  # noqa: E402
+import phonelink  # noqa: E402
 import settings  # noqa: E402
 from settings import MODEL_DEFAULTS  # noqa: E402
 
@@ -58,7 +59,11 @@ COMMANDS = [
     ("Reminders", ["remind me in 25 minutes to stretch", "remind me at 5:30 pm to call mom",
                    "set a timer for 10 minutes", "what are my reminders", "cancel all reminders"]),
     ("Notes", ["note: ask about the deadline", "read my notes", "open my notes", "send my notes to my phone"]),
-    ("Phone", ["send this to my phone", "send the link to my phone", "send buy milk to my phone"]),
+    ("Laptop → phone", ["send this to my phone", "send a screenshot to my phone", "send this window to my phone",
+                        "send my resume to my phone", "send my last screenshot to my phone",
+                        "send the latest download to my phone", "send the link to my phone", "send buy milk to my phone"]),
+    ("Phone → laptop", ["open island files", "what did i get from my phone", "open the last photo from my phone",
+                        "copy the last link from my phone", "show the last message from my phone"]),
     ("HeyIsland", ["open settings", "open git settings", "reload settings", "shut down Jarvis"]),
 ]
 PAGES = [("home", "Home", "go-home-symbolic"), ("connections", "Connections", "network-wireless-symbolic"),
@@ -436,11 +441,42 @@ class Window(Gtk.ApplicationWindow):
             step(4, "Your chat id (found automatically, or type it: @userinfobot on Telegram shows it).", self.tg_chat),
             step(5, "Send a test message, then save.", send),
             end, self.tg_result), False, False, 0)
+
+        # ---- receiving
+        self.rx_switch = Gtk.Switch(valign=Gtk.Align.CENTER)
+        self.rx_switch.set_active(self.app.cfg().get("phone", {}).get("receive", False))
+        self.rx_switch.connect("notify::active", lambda *_: self.rx_save())
+        self.rx_status = label("", wrap=True)
+        self.rx_folder = Gtk.Entry(text=self.app.cfg().get("phone", {}).get("inbox", "~/Island Files"), hexpand=True)
+        fsave = Gtk.Button(label="Save folder")
+        fsave.connect("clicked", lambda *_: self.rx_save())
+        fopen = Gtk.Button(label="Open folder")
+        fopen.connect("clicked", lambda *_: self.app.open_inbox())
+        head = Gtk.Box(spacing=12)
+        head.pack_start(label("Receive from my phone", "h2"), True, True, 0)
+        head.pack_end(self.rx_switch, False, False, 0)
+        frow = Gtk.Box(spacing=8)
+        frow.pack_start(self.rx_folder, True, True, 0)
+        frow.pack_start(fsave, False, False, 0)
+        frow.pack_start(fopen, False, False, 0)
+        box.pack_start(card(
+            head,
+            label("Send your bot text, links, photos, videos, voice notes or files from your phone. They're saved in "
+                  "this folder (Photos, Videos, Voice, Files and Messages.md), text and links are copied to your "
+                  "clipboard, and you get a pop-up. Only messages from your own chat are accepted. Works even when "
+                  "the microphone is off.", "muted", wrap=True),
+            self.rx_status, frow,
+            label("Needs a bot that only HeyIsland uses: Telegram lets one program receive per bot, so a bot shared "
+                  "with Hermes Agent or another app is refused.", "small", "muted", wrap=True)), False, False, 0)
         self.connections_refresh()
         return scroll
 
     def connections_refresh(self):
         cfg = self.app.cfg()
+        if hasattr(self, "rx_status"):
+            rx = self.app.receiver
+            colour = {"receiving": "#3fb950", "off": "#9aa3ad"}.get(rx.state, "#e5534b")
+            self.rx_status.set_markup(f"<span foreground='{colour}'>● {GLib.markup_escape_text(rx.text)}</span>")
         for name, lab in (("GROQ_API_KEY", self.groq_status), ("TELEGRAM_BOT_TOKEN", self.tg_status)):
             value, src = settings.secret(name, cfg), settings.secret_source(name, cfg)
             if value:
@@ -528,6 +564,20 @@ class Window(Gtk.ApplicationWindow):
             return
         self._say(self.models_result, not unknown, "Saved." + (f" Your key doesn't list: {', '.join(unknown)}."
                                                                if unknown else " HeyIsland uses them from your next command."))
+
+    # ---- receiving
+    def rx_save(self):
+        cfg = self.app.cfg()
+        phone = cfg.setdefault("phone", {})
+        phone["receive"] = self.rx_switch.get_active()
+        phone["inbox"] = self.rx_folder.get_text().strip() or "~/Island Files"
+        try:
+            settings.save_config(cfg)
+        except (ValueError, TypeError, OSError) as e:
+            self._say(self.tg_result, False, str(e))
+            return
+        self.app.restart_receiver()
+        self.connections_refresh()
 
     # ---- Telegram actions
     def tg_check(self):
@@ -653,6 +703,10 @@ class HeyIslandApp(Gtk.Application):
         self.window = None
         self.icon = None
         self.loading_until = 0
+        self.receiver = phonelink.Receiver(on_item=lambda item: GLib.idle_add(self.on_received, item),
+                                           on_state=lambda *_: GLib.idle_add(self.on_receiver_state),
+                                           copy=self.copy_text)
+        self._watched = None
 
     # ------------------------------------------------------------------ state
     def state(self):
@@ -681,6 +735,7 @@ class HeyIslandApp(Gtk.Application):
         if settings.enabled() and not control.engine_running():
             control.start()
             self.loading_until = GLib.get_monotonic_time() + 12_000_000
+        self.restart_receiver()
         GLib.timeout_add_seconds(2, self.refresh)
 
     def do_command_line(self, cmd):
@@ -723,7 +778,8 @@ class HeyIslandApp(Gtk.Application):
         items = [("Open HeyIsland", lambda *_: self.show_window("home")), None,
                  (self.toggle_item, None),
                  ("Settings", lambda *_: self.show_window("settings")),
-                 ("History", lambda *_: self.show_window("history")), None,
+                 ("History", lambda *_: self.show_window("history")),
+                 ("Island Files", lambda *_: self.open_inbox()), None,
                  ("Quit HeyIsland", lambda *_: self.quit_all())]
         for it in items:
             if it is None:
@@ -745,13 +801,69 @@ class HeyIslandApp(Gtk.Application):
         self.refresh()
 
     def quit_all(self):
+        self.receiver.stop()
         was_on = settings.enabled()
         control.stop()
         settings.set_enabled(was_on)                 # quitting isn't "turn off": it comes back as it was at login
         self.release()
         self.quit()
 
+    # ------------------------------------------------------------------ phone -> laptop
+    def restart_receiver(self):
+        cfg = self.cfg()
+        self._watched = self._settings_times()
+        self._wanted = phonelink.Receiver.wanted(cfg)
+        self.receiver.start(cfg)
+
+    @staticmethod
+    def _settings_times():
+        out = []
+        for f in (settings.CONFIG, settings.SECRETS):
+            try:
+                out.append(f.stat().st_mtime)
+            except OSError:
+                out.append(0)
+        return tuple(out)
+
+    @staticmethod
+    def copy_text(text):
+        try:
+            subprocess.run(["xclip", "-selection", "clipboard"], input=text.encode(), timeout=5)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+    def open_inbox(self):
+        box = phonelink.inbox(self.cfg())
+        box.mkdir(parents=True, exist_ok=True)
+        subprocess.Popen(["xdg-open", str(box)])
+
+    def on_received(self, item):
+        what = {"photo": "Photo", "video": "Video", "voice": "Voice note", "file": "File", "link": "Link",
+                "text": "Message"}.get(item["kind"], "Something")
+        body = item.get("name") or item.get("text", "")
+        extra = "  (copied)" if item["kind"] in ("text", "link") else ""
+        subprocess.Popen(["notify-send", "-i", str(ICONS / "heyisland.svg"), "-a", "HeyIsland",
+                          f"📱 {what} from your phone", (body[:200] + extra).strip()])
+        try:                                      # also in the island, if HeyIsland is on
+            import json
+            import socket
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+            s.sendto(json.dumps({"state": "answer", "title": f"From your phone  ·  {what}",
+                                 "text": body[:600] + extra}).encode(), settings.SOCK)
+        except OSError:
+            pass
+        return False
+
+    def on_receiver_state(self):
+        if self.window:
+            self.window.connections_refresh()
+        return False
+
     def refresh(self):
+        if self._settings_times() != self._watched:      # settings or keys changed: follow them
+            self._watched = self._settings_times()
+            if phonelink.Receiver.wanted(self.cfg()) != getattr(self, "_wanted", None):
+                self.restart_receiver()
         state = self.state()
         on = state != "off"
         self.icon.set_icon_name(str(ICONS / ("heyisland-on.svg" if on else "heyisland-off.svg")))
