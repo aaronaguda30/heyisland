@@ -808,7 +808,12 @@ class Features:
                 continue
             photo = path.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp") and size < 10 * 1024 * 1024
             caption = cap if (cap and i == 0) else ("" if photo else f"📎 {path.name}")
-            if not self.send_phone_file(path.name, path.read_bytes(), caption, photo=photo):
+            try:
+                with path.open("rb") as fh:             # streamed, not read into memory (files up to 50 MB)
+                    ok = self.send_phone_file(path.name, fh, caption, photo=photo)
+            except OSError:
+                ok = False
+            if not ok:
                 failed.append(path.name)
         ok = len(failed) < len(paths)
         self.sound("done" if not failed else "fail")
@@ -846,6 +851,8 @@ class Features:
         if not (self.tg_token and self.tg_chat):
             return False
         method, field = ("sendPhoto", "photo") if photo else ("sendDocument", "document")
+        if hasattr(data, "seek"):
+            data.seek(0)                                # a retry as a document starts the file again
         try:
             r = httpx.post(f"https://api.telegram.org/bot{self.tg_token}/{method}",
                            data={"chat_id": self.tg_chat, "caption": caption[:1000]},
@@ -883,7 +890,7 @@ class Features:
             item = next((i for i in phonelink.recent(200) if not kinds or i["kind"] in kinds), None)
             if not item:
                 raise Failed("Nothing like that from your phone yet.")
-            if m.group("verb") in ("copy", "paste") or ("path" not in item and m.group("verb") == "copy"):
+            if m.group("verb") in ("copy", "paste"):
                 text = item.get("text") or item.get("path", "")
                 self.clipboard.put(text)
                 if m.group("verb") == "paste":

@@ -687,13 +687,14 @@ class Window(Gtk.ApplicationWindow):
         self.switch.set_state(on)
         self.switch.handler_unblock(self.switch_handler)
 
-        vol = mic_volume()
-        if vol is None:
-            self.mic_text.set_text("No microphone found.")
-        else:
-            good = 25 <= vol <= 50
-            self.mic_text.set_markup(f"Input level <b>{vol}%</b>  <span foreground='{'#3fb950' if good else '#e5534b'}'>"
-                                     f"{'good' if good else 'too loud' if vol > 50 else 'too quiet'}</span>")
+        if self.stack.get_visible_child_name() == "home":         # pactl only when the mic card is visible
+            vol = mic_volume()
+            if vol is None:
+                self.mic_text.set_text("No microphone found.")
+            else:
+                good = 25 <= vol <= 50
+                self.mic_text.set_markup(f"Input level <b>{vol}%</b>  <span foreground='{'#3fb950' if good else '#e5534b'}'>"
+                                         f"{'good' if good else 'too loud' if vol > 50 else 'too quiet'}</span>")
         cfg = self.app.cfg()
         keys = [("Groq (answers)", bool(settings.secret("GROQ_API_KEY", cfg))),
                 ("Telegram (phone)", bool(settings.secret("TELEGRAM_BOT_TOKEN", cfg)))]
@@ -706,7 +707,11 @@ class Window(Gtk.ApplicationWindow):
                                            "ok" if ok else "bad"), False, False, 0)
         self.keys_box.show_all()
         try:
-            self.fill_history(control.parse_history(settings.LOG.read_text(errors="ignore")))
+            st = settings.LOG.stat()
+            stamp = (st.st_mtime_ns, st.st_size)
+            if stamp != getattr(self, "_log_stamp", None):    # read the log again only when it changed
+                self._log_stamp = stamp
+                self.fill_history(control.parse_history(settings.LOG.read_text(errors="ignore")))
         except OSError:
             self.fill_history([])
 
@@ -731,12 +736,21 @@ class HeyIslandApp(Gtk.Application):
             return "starting"
         return "off"
 
-    @staticmethod
-    def cfg():
+    _cfg_cache = (None, {})
+
+    @classmethod
+    def cfg(cls):
+        """The settings, read again only when config.toml changes (the window refreshes every 2 s)."""
         try:
-            return settings.load_config()
-        except Exception:
-            return {}
+            stamp = settings.CONFIG.stat().st_mtime_ns
+        except OSError:
+            stamp = None
+        if stamp is None or stamp != cls._cfg_cache[0]:
+            try:
+                cls._cfg_cache = (stamp, settings.load_config())
+            except Exception:
+                return {}
+        return cls._cfg_cache[1]
 
     # ------------------------------------------------------------------ lifecycle
     def do_startup(self):

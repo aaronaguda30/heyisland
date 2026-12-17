@@ -83,10 +83,13 @@ class Island(Gtk.Window):
         self.hide_at = None
         self.t0 = time.time()
         self.shown = False
-        GLib.timeout_add(16, self.tick)
+        self.ticking = False                    # the 60 fps timer runs only while the island is on screen
 
     # ---------- state ----------
     def set_state(self, msg):
+        if not self.ticking:
+            self.ticking = True
+            GLib.timeout_add(16, self.tick)
         st = msg.get("state", "hide")
         self.state = st
         self.title = msg.get("title", "")
@@ -144,6 +147,9 @@ class Island(Gtk.Window):
             else:
                 self.update_input_shape()
                 self.queue_draw()
+        if not self.shown:
+            self.ticking = False                # hidden: stop waking the CPU until the next message
+            return False
         return True
 
     def pill_rect(self):
