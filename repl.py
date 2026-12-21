@@ -1,5 +1,6 @@
 """Text REPL: try HeyIsland phrases without a microphone."""
 import commands
+import sys
 from triggers import trigger
 
 
@@ -11,7 +12,11 @@ def dry_run():
 
 
 def main():
-    dry_run()
+    live = "--live" in sys.argv
+    if not live:
+        dry_run()
+    else:
+        print("LIVE mode: commands really run.")
     while True:
         try:
             text = input("hey> ")
