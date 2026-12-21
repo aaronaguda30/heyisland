@@ -11,7 +11,7 @@ setup:   a page of the app ("phone", "ai") or a settings section ("files", "rout
 FEATURES = [
     {"id": "media", "name": "Music and video", "icon": "media-playback-start-symbolic", "needs": "offline",
      "what": "Control whatever is playing, in any app or browser tab.",
-     "say": ["pause", "play", "next", "skip 30 seconds", "volume up", "set volume to 40", "mute", "full screen"],
+     "say": ["pause", "play", "next", "skip 30 seconds", "volume up", "set volume to 40", "mute", "full screen", "what's playing"],
      "setup": None},
     {"id": "browser", "name": "Browser and YouTube", "icon": "web-browser-symbolic", "needs": "offline",
      "what": "Open sites, search, move around tabs, play any song or video on YouTube and download videos.",
@@ -19,8 +19,9 @@ FEATURES = [
              "close this tab", "go back", "download this video"],
      "setup": "sites"},
     {"id": "apps", "name": "Apps and windows", "icon": "applications-system-symbolic", "needs": "offline",
-     "what": "Open, switch to and close apps by name, open Downloads, or lock the screen.",
-     "say": ["open terminal", "open calculator", "open my downloads", "lock the screen", "switch to Firefox", "close Spotify"],
+     "what": "Open, switch to and close apps by name, open Downloads, lock the screen, or minimise all windows.",
+     "say": ["open terminal", "open calculator", "open my downloads", "lock the screen", "minimise all", "switch to Firefox",
+             "close Spotify"],
      "setup": "apps"},
     {"id": "questions", "name": "Questions and live answers", "icon": "dialog-question-symbolic", "needs": "groq",
      "what": "Ask anything. Live things like scores, prices and news are searched on the web. Exchange rates, "
