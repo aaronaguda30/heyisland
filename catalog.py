@@ -19,9 +19,10 @@ FEATURES = [
              "close this tab", "go back", "download this video"],
      "setup": "sites"},
     {"id": "apps", "name": "Apps and windows", "icon": "applications-system-symbolic", "needs": "offline",
-     "what": "Open, switch to and close apps by name, open Downloads, lock the screen, or minimise all windows.",
-     "say": ["open terminal", "open calculator", "open my downloads", "lock the screen", "minimise all", "switch to Firefox",
-             "close Spotify"],
+     "what": "Open, switch to and close apps by name, open Downloads, lock the screen, minimise all windows, "
+             "take a screenshot and change the brightness.",
+     "say": ["open terminal", "open calculator", "open my downloads", "lock the screen", "minimise all", "take a screenshot",
+             "brightness up", "brightness down", "switch to Firefox", "close Spotify"],
      "setup": "apps"},
     {"id": "questions", "name": "Questions and live answers", "icon": "dialog-question-symbolic", "needs": "groq",
      "what": "Ask anything. Live things like scores, prices and news are searched on the web. Exchange rates, "

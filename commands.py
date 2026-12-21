@@ -193,6 +193,26 @@ def handle(text):
     if re.fullmatch(r"(un)?mute( (the )?(sound|volume|audio))?", t):
         run("pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle"); return "Done."
 
+    # Brightness
+    if re.fullmatch(r"brightness up|brighter|increase (?:the )?brightness", t):
+        if not shutil.which("brightnessctl"):
+            raise Failed("brightnessctl is not installed.")
+        run("brightnessctl", "set", "+10%"); return "Brighter."
+    if re.fullmatch(r"brightness down|dimmer|lower (?:the )?brightness|decrease (?:the )?brightness", t):
+        if not shutil.which("brightnessctl"):
+            raise Failed("brightnessctl is not installed.")
+        run("brightnessctl", "set", "10%-"); return "Dimmer."
+
+    # Screenshot
+    if re.fullmatch(r"(?:take (?:a )?)?screenshot", t):
+        if not shutil.which("scrot"):
+            raise Failed("Couldn't take a screenshot (is scrot installed?).")
+        pictures = os.path.expanduser("~/Pictures")
+        os.makedirs(pictures, exist_ok=True)
+        out = os.path.join(pictures, f"screenshot-{datetime.now().strftime('%Y%m%d-%H%M%S')}.png")
+        run("scrot", "-o", out)
+        return "Screenshot saved to Pictures."
+
     # Scrolling and browser keys (act on the focused window)
     if re.search(r"scroll (to (the )?)?top", t):
         key("Home"); return "Top."
