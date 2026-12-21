@@ -8,6 +8,7 @@ What changed in each version of HeyIsland. Newest first. Versions follow [Semant
 - A demo GIF at the top of the README, and a 1-minute film attached to the 0.3.0 release.
 - `[sounds]` settings: `enabled = false` mutes the tick, done, fail and alarm sounds, and `volume` (0.0 to 1.0) sets how loud they are.
 - Natural reminder and timer phrasing such as `remind me tomorrow at 9`, `remind me at noon`, `remind me on Friday at 6 pm`, `remind me in an hour and a half`, and `set a timer for 1 minute 30 seconds`.
+- Voice commands to lock the screen (`lock the screen` / `lock screen`) and open Downloads (`open my downloads`).
 
 ## 0.3.0 (17 December 2026)
 
