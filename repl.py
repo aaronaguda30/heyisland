@@ -1,6 +1,7 @@
 """Text REPL: try HeyIsland phrases without a microphone."""
 import commands
 import sys
+from brain import Brain                  
 from triggers import trigger
 
 
@@ -12,6 +13,7 @@ def dry_run():
 
 
 def main():
+    brain = Brain()                         
     live = "--live" in sys.argv
     if not live:
         dry_run()
@@ -33,6 +35,12 @@ def main():
             except commands.Failed as e:
                 reply = f"failed: {e}"
             print("→ commands:", reply)
+            if reply is None:                                     
+                if brain.key:
+                    answer, source = brain.answer(cmd)
+                    print(f"→ brain ({source}): {answer}")
+                else:
+                    print("→ brain: no GROQ_API_KEY, would ask:", cmd)  
 
 
 if __name__ == "__main__":
