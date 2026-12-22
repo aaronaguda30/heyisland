@@ -13,14 +13,18 @@ def dry_run():
     commands.browser = lambda url: print("   (dry run: browser", url + ")")
     features.run = commands.run
     features.key = commands.key
+    features.clipboard.ClipboardHistory.start = lambda self: None
+    features.Features._reminder_loop = lambda self: None
 
 def main():
-    brain = Brain()                         
+    brain = Brain()
     live = "--live" in sys.argv
     if not live:
         dry_run()
     else:
         print("LIVE mode: commands really run.")
+    island = lambda state, **kw: print(f"   (island: {state} {kw.get('text', '')})")  
+    feats = features.Features(island, lambda kind: None)                              
     while True:
         try:
             text = input("hey> ")
@@ -33,16 +37,21 @@ def main():
             print("→ ignored (no trigger)")
         else:
             try:
-                reply = commands.handle(cmd)
+                reply = feats.handle(cmd, brain.key, raw=text)                 
+                if reply is features.ASYNC:                                   
+                    print("→ features: running in the background")             
+                    continue                                                   
+                if reply is None:                                              
+                    reply = commands.handle(cmd)
             except commands.Failed as e:
                 reply = f"failed: {e}"
-            print("→ commands:", reply)
-            if reply is None:                                     
+            print("→ result:", reply)
+            if reply is None:
                 if brain.key:
                     answer, source = brain.answer(cmd)
                     print(f"→ brain ({source}): {answer}")
                 else:
-                    print("→ brain: no GROQ_API_KEY, would ask:", cmd)  
+                    print("→ brain: no GROQ_API_KEY, would ask:", cmd)
 
 
 if __name__ == "__main__":
