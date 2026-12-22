@@ -1,8 +1,11 @@
 """Text REPL: try HeyIsland phrases without a microphone."""
+import sys
+import tempfile
+from pathlib import Path
+
 import commands
 import features
-import sys
-from brain import Brain                  
+from brain import Brain
 from triggers import trigger
 
 
@@ -15,6 +18,10 @@ def dry_run():
     features.key = commands.key
     features.clipboard.ClipboardHistory.start = lambda self: None
     features.Features._reminder_loop = lambda self: None
+    tmp = Path(tempfile.mkdtemp(prefix="heyisland-repl-"))
+    features.REMINDERS = tmp / "reminders.json"
+    features.NOTES = tmp / "notes.md"
+
 
 def main():
     brain = Brain()
@@ -23,8 +30,11 @@ def main():
         dry_run()
     else:
         print("LIVE mode: commands really run.")
-    island = lambda state, **kw: print(f"   (island: {state} {kw.get('text', '')})")  
-    feats = features.Features(island, lambda kind: None)                              
+
+    def island(state, **kw):
+        print(f"   (island: {state} {kw.get('text', '')})")
+
+    feats = features.Features(island, lambda kind: None)
     while True:
         try:
             text = input("hey> ")
@@ -37,11 +47,11 @@ def main():
             print("→ ignored (no trigger)")
         else:
             try:
-                reply = feats.handle(cmd, brain.key, raw=text)                 
-                if reply is features.ASYNC:                                   
-                    print("→ features: running in the background")             
-                    continue                                                   
-                if reply is None:                                              
+                reply = feats.handle(cmd, brain.key, raw=text)
+                if reply is features.ASYNC:
+                    print("→ features: running in the background")
+                    continue
+                if reply is None:
                     reply = commands.handle(cmd)
             except commands.Failed as e:
                 reply = f"failed: {e}"
