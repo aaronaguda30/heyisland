@@ -87,6 +87,17 @@ Try a phrase without the microphone:
 .venv/bin/python heyisland.py --ask "hey, what's the dollar rate"
 ```
 
+Or try many phrases in a row in the text REPL:
+
+```sh
+.venv/bin/python repl.py           # dry run: prints what it would do
+.venv/bin/python repl.py --live    # really runs the commands
+.venv/bin/python heyisland.py --repl
+```
+
+`repl.py` works with the logic-only setup; `heyisland.py --repl` needs the
+full install. Type `exit` (or press Ctrl+D) to quit.
+
 Run the real thing with `./start.sh`, watch `~/.config/heyisland/heyisland.log`, and stop it with `./stop.sh`.
 
 ## Pull requests

@@ -5,6 +5,7 @@ What changed in each version of HeyIsland. Newest first. Versions follow [Semant
 ## Unreleased
 
 ### Added
+- A text REPL to try phrases without a microphone: `python repl.py` (dry run by default, `--live` to really run them) or `heyisland.py --repl`.
 - A clipboard history pop-up: `show my clipboard` (or `what did i copy`, `open my clipboard`) opens a list above the clock. Click an item, or type to filter and press Enter, and it is pasted into the window you were in (with Ctrl+Shift+V in terminals). Esc or clicking elsewhere closes it.
 - A demo GIF at the top of the README, and a 1-minute film attached to the 0.3.0 release.
 - `[sounds]` settings: `enabled = false` mutes the tick, done, fail and alarm sounds, and `volume` (0.0 to 1.0) sets how loud they are.
@@ -67,3 +68,5 @@ What changed in each version of HeyIsland. Newest first. Versions follow [Semant
 ## 0.1.0
 
 - First public version: wake word, offline speech-to-text, laptop commands, answers from Groq, the island pop-up.
+
+- Text REPL to try phrases without a microphone (`repl.py`, `heyisland.py --repl`).
