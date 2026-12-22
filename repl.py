@@ -1,5 +1,6 @@
 """Text REPL: try HeyIsland phrases without a microphone."""
 import commands
+import features
 import sys
 from brain import Brain                  
 from triggers import trigger
@@ -10,7 +11,8 @@ def dry_run():
     commands.run = lambda *cmd, wait=True: print("   (dry run: run", " ".join(cmd) + ")") or ""
     commands.key = lambda *keys: print("   (dry run: press", "+".join(keys) + ")")
     commands.browser = lambda url: print("   (dry run: browser", url + ")")
-
+    features.run = commands.run
+    features.key = commands.key
 
 def main():
     brain = Brain()                         
