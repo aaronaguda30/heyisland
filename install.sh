@@ -1,7 +1,13 @@
 #!/bin/sh
 # HeyIsland installer: Python environment, models, settings, autostart and Super+J.
-# Usage: ./install.sh            (safe to run again; it skips what is already done)
+# Usage: ./install.sh [--systemd]   (safe to run again; it skips what is already done)
 set -e
+USE_SYSTEMD=0
+for arg in "$@"; do
+    case "$arg" in
+        --systemd) USE_SYSTEMD=1 ;;
+    esac
+done
 cd "$(dirname "$0")"
 DIR="$PWD"
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}/heyisland"
@@ -88,7 +94,31 @@ Categories=Utility;Accessibility;
 Keywords=voice;assistant;jarvis;island;speech;
 StartupWMClass=heyisland
 EOF
-cat > "$HOME/.config/autostart/heyisland.desktop" <<EOF
+if [ "$USE_SYSTEMD" -eq 1 ]; then
+    rm -f "$HOME/.config/autostart/heyisland.desktop"
+    UNIT_DIR="$HOME/.config/systemd/user"
+    mkdir -p "$UNIT_DIR"
+    sed "s|__HEYISLAND_DIR__|$DIR|g" "$DIR/heyisland.service" > "$UNIT_DIR/heyisland.service"
+    if command -v systemctl >/dev/null 2>&1; then
+        systemctl --user import-environment DISPLAY XAUTHORITY 2>/dev/null || true
+        systemctl --user daemon-reload
+        if pgrep -f "$DIR/app.py" >/dev/null 2>&1; then
+            systemctl --user enable heyisland.service      # HeyIsland is running already: the service takes over at the next login
+        else
+            systemctl --user enable --now heyisland.service
+        fi
+    fi
+    echo "ok: HeyIsland systemd user service enabled, from the next login at the latest (logs: journalctl --user -u heyisland)"
+else
+    UNIT_FILE="$HOME/.config/systemd/user/heyisland.service"
+    if [ -f "$UNIT_FILE" ]; then
+        if command -v systemctl >/dev/null 2>&1; then
+            systemctl --user disable --now heyisland.service 2>/dev/null || true
+            systemctl --user daemon-reload 2>/dev/null || true
+        fi
+        rm -f "$UNIT_FILE"
+    fi
+    cat > "$HOME/.config/autostart/heyisland.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=HeyIsland
@@ -97,8 +127,9 @@ Exec=sh -c "sleep 8; /usr/bin/python3 $DIR/app.py --hidden"
 Icon=heyisland
 X-GNOME-Autostart-enabled=true
 EOF
+    echo "ok: HeyIsland is in your app menu"
+fi
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q "$HOME/.local/share/applications" 2>/dev/null
-echo "ok: HeyIsland is in your app menu"
 
 say "6/6 Super+J shortcut (Xfce only)"
 if command -v xfconf-query >/dev/null 2>&1; then
