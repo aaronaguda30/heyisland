@@ -68,5 +68,3 @@ What changed in each version of HeyIsland. Newest first. Versions follow [Semant
 ## 0.1.0
 
 - First public version: wake word, offline speech-to-text, laptop commands, answers from Groq, the island pop-up.
-
-- Text REPL to try phrases without a microphone (`repl.py`, `heyisland.py --repl`).
