@@ -227,6 +227,10 @@ class HeyIsland:
 
 
 if __name__ == "__main__":
+    if "--repl" in sys.argv:
+        import repl
+        repl.main()
+        sys.exit(0)
     if "--ask" in sys.argv:       # test without the mic: heyisland.py --ask "hey what's the dollar rate"
         text = sys.argv[sys.argv.index("--ask") + 1]
         cmd = trigger(text, False)
