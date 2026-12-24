@@ -1,0 +1,14 @@
+[Unit]
+Description=HeyIsland voice assistant tray
+
+[Service]
+Type=simple
+# The user manager starts before the desktop. Wait until the session has passed DISPLAY to
+# systemd (most desktops do it at login), then give the panel a few seconds for the tray icon.
+ExecStartPre=/bin/sh -c 'for i in $$(seq 60); do systemctl --user show-environment | grep -q "^DISPLAY=" && exec sleep 8; sleep 2; done; exit 1'
+ExecStart=/usr/bin/python3 __HEYISLAND_DIR__/toggle.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
