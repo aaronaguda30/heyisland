@@ -1,4 +1,5 @@
 """Text REPL: try HeyIsland phrases without a microphone."""
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -9,8 +10,38 @@ from brain import Brain
 from triggers import trigger
 
 
+class _DryRunProcess:
+    """A process that has already finished, without starting anything."""
+
+    returncode = 0
+
+    def __init__(self, args, *, stdout=None, stderr=None, text=None, encoding=None, errors=None,
+                 universal_newlines=None, **kwargs):
+        print(f"   (dry run: subprocess {args!r})")
+        empty = "" if text or encoding or errors or universal_newlines else b""
+        self._output = (empty if stdout == subprocess.PIPE else None,
+                        empty if stderr == subprocess.PIPE else None)
+
+    def communicate(self, input=None, timeout=None):
+        return self._output
+
+    def poll(self):
+        return self.returncode
+
+
+def _dry_run_subprocess(args, *, capture_output=False, **kwargs):
+    if capture_output:
+        kwargs.update(stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    proc = _DryRunProcess(args, **kwargs)
+    stdout, stderr = proc.communicate()
+    return subprocess.CompletedProcess(args, proc.returncode, stdout, stderr)
+
+
 def dry_run():
-    """Swap the real actions for ones that only print what they would do."""
+    """Replace actions with previews for the lifetime of the REPL process."""
+    # Some action paths use subprocess directly instead of commands.run.
+    subprocess.run = _dry_run_subprocess
+    subprocess.Popen = _DryRunProcess
     commands.run = lambda *cmd, wait=True: print("   (dry run: run", " ".join(cmd) + ")") or ""
     commands.key = lambda *keys: print("   (dry run: press", "+".join(keys) + ")")
     commands.browser = lambda url: print("   (dry run: browser", url + ")")
