@@ -52,6 +52,7 @@ def dry_run():
     tmp = Path(tempfile.mkdtemp(prefix="heyisland-repl-"))
     features.REMINDERS = tmp / "reminders.json"
     features.NOTES = tmp / "notes.md"
+    features.LAST_RUN = tmp / "last_run.log"
 
 
 def main():

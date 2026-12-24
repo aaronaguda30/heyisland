@@ -18,7 +18,7 @@ def restore(monkeypatch):
         (subprocess, "run"), (subprocess, "Popen"),
         (commands, "run"), (commands, "key"), (commands, "browser"),
         (features, "run"), (features, "key"),
-        (features, "REMINDERS"), (features, "NOTES"),
+        (features, "REMINDERS"), (features, "NOTES"), (features, "LAST_RUN"),
         (features.Features, "_reminder_loop"),
         (features.clipboard.ClipboardHistory, "start"),
     ]:
@@ -112,6 +112,7 @@ def test_dev_command_at_cli(monkeypatch, capsys, tmp_path, popen_calls, live):
     else:
         assert popen_calls == []
         assert "dry run: subprocess ['bash', '-lc', 'echo repl-probe']" in out
+        assert not (tmp_path / "last_run.log").exists()
 
 
 def test_dry_run_subprocess_results(popen_calls):
